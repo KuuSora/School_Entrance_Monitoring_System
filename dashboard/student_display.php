@@ -99,13 +99,13 @@ if (!isset($_SESSION['admin_uid'])) {
 
     .id-card {
       width: min(88vw, 980px);
-      aspect-ratio: 2100 / 1236;
+      aspect-ratio: 2 / 3;
       display: block;
       position: relative;
       overflow: hidden;
       border: 4px solid rgba(114, 198, 232, .55);
       border-radius: 20px;
-      background: #073b6c url('../image/idcapsu.png') center / cover no-repeat;
+      background: #073b6c url('../image/idcardtem.png') center / cover no-repeat;
       box-shadow: 0 30px 80px rgba(0, 0, 0, .4), 0 0 50px rgba(90, 169, 230, .25);
       transition: border-color .3s ease;
       opacity: 0;
@@ -138,13 +138,13 @@ if (!isset($_SESSION['admin_uid'])) {
 
     .photo-wrap {
       position: absolute;
-      top: 18.6%;
-      left: 67.5%;
-      width: 29.8%;
-      height: 65.8%;
+      top: 22.3%;
+      left: 5.2%;
+      width: 42.7%;
+      height: 34.5%;
       overflow: hidden;
       border: 0;
-      border-radius: 0;
+      border-radius: 12px;
       background: transparent;
       box-shadow: none;
       z-index: 2;
@@ -159,60 +159,77 @@ if (!isset($_SESSION['admin_uid'])) {
 
     .card-info {
       position: absolute;
-      top: 38%;
-      left: 0;
-      width: 67%;
+      top: 0;
+      left: 7%;
+      width: 86%;
       height: 100%;
       z-index: 2;
       text-align: center;
     }
 
     .card-name {
+      position: absolute;
+      top: 77.5%;
+      left: 0;
+      width: 100%;
       margin: 0;
-      color: #000000;
-      font-size: clamp(14px, 2.45vw, 36px);
+      color: #123f91;
+      font-size: clamp(14px, 2.45vw, 30px);
       line-height: 1.05;
       overflow-wrap: anywhere;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
       text-transform: uppercase;
-      text-shadow: 0 0 4px rgba(255,255,255,0.9);
+      text-shadow: none;
     }
 
     .card-department {
       position: absolute;
-      top: 13%;
+      top: 84%;
       left: 0;
       width: 100%;
-      color: #000000;
+      color: #123f91;
       font-size: clamp(10px, 1.45vw, 19px);
       font-weight: 600;
-      text-shadow: 0 0 3px rgba(255,255,255,.9);
+      text-shadow: none;
     }
 
     .card-role {
       position: absolute;
-      top: 35%;
-      left: 10%;
-      color: #ffffff;
+      top: 94%;
+      left: 0;
+      width: 100%;
+      color: #123f91;
+      text-align: center;
       font-size: clamp(10px, 1.4vw, 18px);
       font-weight: 600;
       text-transform: capitalize;
-      text-shadow: 0 1px 3px rgba(0,0,0,.7);
+      text-shadow: none;
+    }
+
+    .card-section {
+      position: absolute;
+      top: 87%;
+      left: 0;
+      width: 100%;
+      color: #123f91;
+      font-size: clamp(10px, 1.35vw, 18px);
+      font-weight: 600;
+      text-shadow: none;
     }
 
     .card-id {
       position: absolute;
-      top: 80.5%;
-      left: 67%;
-      right: 2%;
+      top: 91%;
+      left: 7%;
+      right: 7%;
       z-index: 2;
-      color: #ffffff;
+      color: #123f91;
       font-size: clamp(9px, 1.35vw, 17px);
       font-weight: 700;
       text-align: center;
-      text-shadow: 0 1px 3px rgba(0,0,0,.7);
+      text-shadow: none;
     }
 
     .card-presence {
@@ -251,6 +268,17 @@ if (!isset($_SESSION['admin_uid'])) {
       body { overflow: auto; padding: 20px 0; }
       .display-header { flex-direction: column; }
       .display-actions { position: static; }
+      .id-card {
+        width: min(86vw, 520px);
+        height: auto;
+      }
+    }
+
+    @media (min-width: 701px) {
+      .id-card {
+        width: auto;
+        height: min(72vh, 780px);
+      }
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -285,6 +313,7 @@ if (!isset($_SESSION['admin_uid'])) {
         <div class="card-info">
           <h2 id="name" class="card-name">Student</h2>
           <div id="department" class="card-department"></div>
+          <div id="section" class="card-section"></div>
           <div id="role" class="card-role">Student</div>
         </div>
         <div id="identifier" class="card-identifier card-id"></div>
@@ -300,6 +329,7 @@ if (!isset($_SESSION['admin_uid'])) {
     const photoEl = document.getElementById('photo');
     const nameEl = document.getElementById('name');
     const departmentEl = document.getElementById('department');
+    const sectionEl = document.getElementById('section');
     const roleEl = document.getElementById('role');
     const identifierEl = document.getElementById('identifier');
     const presenceEl = document.getElementById('presence');
@@ -345,6 +375,7 @@ if (!isset($_SESSION['admin_uid'])) {
       photoEl.onerror = () => { photoEl.onerror = null; photoEl.src = '../image/nophoto_s.png'; };
       nameEl.textContent = String(user.name || 'Unknown').toUpperCase();
       departmentEl.textContent = user.department || user.course || '';
+      sectionEl.textContent = role === 'student' ? (user.section || '') : '';
       roleEl.textContent = role;
       identifierEl.textContent = identifier;
       const direction = String(scan.direction || '').toUpperCase();

@@ -72,11 +72,19 @@ $staffId = isset($_POST['staff_id']) ? trim($_POST['staff_id']) : '';
 $department = isset($_POST['department']) ? trim($_POST['department']) : '';
 $purpose = isset($_POST['purpose']) ? trim($_POST['purpose']) : '';
 $validUntil = isset($_POST['valid_until']) ? trim($_POST['valid_until']) : '';
+$eventValidUntil = isset($_POST['event_valid_until']) ? trim($_POST['event_valid_until']) : '';
+$eventName = isset($_POST['event_name']) ? trim($_POST['event_name']) : '';
+$eventType = isset($_POST['event_type']) ? trim($_POST['event_type']) : '';
+$validFrom = isset($_POST['valid_from']) ? trim($_POST['valid_from']) : '';
 $email = isset($_POST['email']) ? trim($_POST['email']) : '';
 $phone = isset($_POST['phone']) ? trim($_POST['phone']) : '';
 $notes = isset($_POST['notes']) ? trim($_POST['notes']) : '';
 $role = isset($_POST['role']) ? trim($_POST['role']) : 'student';
 $validUntil = $validUntil === '' ? null : $validUntil;
+$eventValidUntil = $eventValidUntil === '' ? null : $eventValidUntil;
+$validFrom = $validFrom === '' ? null : $validFrom;
+$validFrom = $validFrom !== null ? str_replace('T', ' ', $validFrom) : null;
+$eventValidUntil = $eventValidUntil !== null ? str_replace('T', ' ', $eventValidUntil) : null;
 
 $photoFileName = null;
 if (isset($_FILES['photo']) && $_FILES['photo']['error'] === UPLOAD_ERR_OK) {
@@ -110,7 +118,7 @@ if (!preg_match('/^[0-9A-Fa-f:]+$/', $uid)) {
 
 // Upsert registration data by role.
 $role = strtolower($role);
-if (!in_array($role, ['student', 'faculty', 'staff', 'visitor', 'admin'], true)) {
+if (!in_array($role, ['student', 'faculty', 'staff', 'visitor', 'event', 'admin'], true)) {
     http_response_code(400);
     echo json_encode(['ok' => false, 'error' => 'Invalid card role']);
     exit;
@@ -124,6 +132,7 @@ $roleLookup = $mysqli->prepare(
         UNION ALL SELECT REPLACE(UPPER(uid), ':', ''), 'faculty' FROM faculty
         UNION ALL SELECT REPLACE(UPPER(uid), ':', ''), 'staff' FROM staff
         UNION ALL SELECT REPLACE(UPPER(uid), ':', ''), 'visitor' FROM visitors
+        UNION ALL SELECT REPLACE(UPPER(uid), ':', ''), 'event' FROM event_visitors
         UNION ALL SELECT REPLACE(UPPER(uid), ':', ''), 'admin' FROM admins
     ) registered_cards
     WHERE uid_norm = ? LIMIT 1"
@@ -148,18 +157,18 @@ if ($existingRole !== null && $role !== $existingRole) {
     exit;
 }
 
-if (!$isMasterAdmin && ($role !== 'visitor' || ($existingRole !== null && $existingRole !== 'visitor'))) {
+if (!$isMasterAdmin && (!in_array($role, ['visitor', 'event'], true) || ($existingRole !== null && !in_array($existingRole, ['visitor', 'event'], true)))) {
     http_response_code(403);
-    echo json_encode(['ok' => false, 'error' => 'Regular admins can only register or edit visitor cards']);
+    echo json_encode(['ok' => false, 'error' => 'Regular admins can only register or edit visitor or event cards']);
     exit;
 }
 
 $ok = false;
 
 if ($role === 'student') {
-    if ($studentId === '') {
+    if ($studentId === '' || $schoolYear === '' || $section === '') {
         http_response_code(400);
-        echo json_encode(['ok' => false, 'error' => 'Missing student_id for student']);
+        echo json_encode(['ok' => false, 'error' => 'Student ID, year level, and section are required for students']);
         exit;
     }
     $hasEmail = tableHasColumn($mysqli, 'students', 'email');
@@ -277,6 +286,39 @@ if ($role === 'student') {
     if ($hasNotes) $updatableColumns[] = 'notes';
     if ($hasPhoto) $updatableColumns[] = 'photo';
     $ok = insertOrUpdateRole($mysqli, 'visitors', $baseColumns, $baseValues, $updatableColumns);
+} else if ($role === 'event') {
+    if ($eventName === '') {
+        http_response_code(400);
+        echo json_encode(['ok' => false, 'error' => 'Event name is required for event cards']);
+        exit;
+    }
+    $baseColumns = ['uid', 'name', 'event_name', 'event_type', 'valid_from', 'valid_until'];
+    $baseValues = [
+        'uid' => $uid,
+        'name' => $name,
+        'event_name' => $eventName,
+        'event_type' => $eventType,
+        'valid_from' => $validFrom,
+        'valid_until' => $eventValidUntil,
+        'email' => $email,
+        'phone' => $phone,
+        'notes' => $notes,
+        'photo' => $photoFileName,
+    ];
+    $hasEmail = tableHasColumn($mysqli, 'event_visitors', 'email');
+    $hasPhone = tableHasColumn($mysqli, 'event_visitors', 'phone');
+    $hasNotes = tableHasColumn($mysqli, 'event_visitors', 'notes');
+    $hasPhoto = tableHasColumn($mysqli, 'event_visitors', 'photo');
+    if ($hasEmail) $baseColumns[] = 'email';
+    if ($hasPhone) $baseColumns[] = 'phone';
+    if ($hasNotes) $baseColumns[] = 'notes';
+    if ($hasPhoto) $baseColumns[] = 'photo';
+    $updatableColumns = ['name', 'event_name', 'event_type', 'valid_from', 'valid_until'];
+    if ($hasEmail) $updatableColumns[] = 'email';
+    if ($hasPhone) $updatableColumns[] = 'phone';
+    if ($hasNotes) $updatableColumns[] = 'notes';
+    if ($hasPhoto) $updatableColumns[] = 'photo';
+    $ok = insertOrUpdateRole($mysqli, 'event_visitors', $baseColumns, $baseValues, $updatableColumns);
 } else if ($role === 'admin') {
     $baseColumns = ['uid', 'name'];
     $baseValues = [

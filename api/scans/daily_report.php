@@ -153,6 +153,28 @@ function xml_value(string $value): string {
     return htmlspecialchars($value, ENT_XML1 | ENT_QUOTES, 'UTF-8');
 }
 
+function report_branding(mysqli $mysqli): array {
+    $branding = [
+        'system_title' => 'School Entrance Monitoring System',
+        'school_name' => 'CAPSU GATE',
+    ];
+    $result = $mysqli->query(
+        "SELECT setting_key, setting_value FROM settings
+         WHERE setting_key IN ('system_title', 'school_name')"
+    );
+    if ($result) {
+        while ($row = $result->fetch_assoc()) {
+            $key = (string) ($row['setting_key'] ?? '');
+            $value = trim((string) ($row['setting_value'] ?? ''));
+            if ($value !== '' && isset($branding[$key])) {
+                $branding[$key] = $value;
+            }
+        }
+        $result->free();
+    }
+    return $branding;
+}
+
 $dateValue = isset($_GET['date']) ? trim($_GET['date']) : '';
 $dateFromValue = isset($_GET['date_from']) ? trim($_GET['date_from']) : $dateValue;
 $dateToValue = isset($_GET['date_to']) ? trim($_GET['date_to']) : $dateFromValue;
@@ -164,9 +186,23 @@ if (!in_array($format, ['print', 'csv', 'xls'], true)) {
 $adminUidFilter = isset($_GET['admin_uid']) ? trim($_GET['admin_uid']) : '';
 $departmentFilter = isset($_GET['department']) ? trim($_GET['department']) : '';
 $roleFilter = isset($_GET['role']) ? strtolower(trim($_GET['role'])) : '';
+$sectionFilter = isset($_GET['section']) ? strtoupper(trim($_GET['section'])) : '';
+$schoolYearFilter = isset($_GET['school_year']) ? trim($_GET['school_year']) : '';
 $personNameFilter = isset($_GET['person_name']) ? trim($_GET['person_name']) : '';
-$sort = isset($_GET['sort']) ? strtolower(trim($_GET['sort'])) : 'department';
+$sort = isset($_GET['sort']) ? strtolower(trim($_GET['sort'])) : 'time_desc';
 $suspiciousOnly = isset($_GET['suspicious']) && (int) $_GET['suspicious'] === 1;
+$exportQuery = http_build_query(array_filter([
+    'date_from' => $dateFromValue,
+    'date_to' => $dateToValue,
+    'admin_uid' => $adminUidFilter,
+    'department' => $departmentFilter,
+    'role' => $roleFilter,
+    'section' => $sectionFilter,
+    'school_year' => $schoolYearFilter,
+    'person_name' => $personNameFilter,
+    'sort' => $sort,
+    'suspicious' => $suspiciousOnly ? 1 : null,
+], static fn ($value): bool => $value !== null && $value !== ''));
 
 $resetHour = get_reset_hour($mysqli);
 $dateFrom = DateTime::createFromFormat('!Y-m-d', $dateFromValue ?: date('Y-m-d'));
@@ -193,8 +229,14 @@ if ($adminUidFilter !== '') {
 if ($departmentFilter !== '') {
     $whereParts[] = "COALESCE(p.department, '') LIKE '%" . $mysqli->real_escape_string($departmentFilter) . "%'";
 }
-if (in_array($roleFilter, ['student', 'faculty', 'staff', 'visitor', 'admin'], true)) {
+if (in_array($roleFilter, ['student', 'faculty', 'staff', 'visitor', 'event', 'admin'], true)) {
     $whereParts[] = "p.role = '" . $mysqli->real_escape_string($roleFilter) . "'";
+}
+if ($roleFilter === 'student' && in_array($sectionFilter, ['A', 'B', 'C', 'D'], true)) {
+    $whereParts[] = "UPPER(COALESCE(p.section, '')) = '" . $mysqli->real_escape_string($sectionFilter) . "'";
+}
+if ($roleFilter === 'student' && in_array($schoolYearFilter, ['1', '2', '3', '4'], true)) {
+    $whereParts[] = "COALESCE(p.school_year, '') LIKE '" . $mysqli->real_escape_string($schoolYearFilter) . "%'";
 }
 if ($personNameFilter !== '') {
     $whereParts[] = "COALESCE(p.name, 'New User') LIKE '%" . $mysqli->real_escape_string($personNameFilter) . "%'";
@@ -212,11 +254,12 @@ $sql = "SELECT s.id, s.uid, s.direction, s.created_at, s.admin_uid,
                CASE WHEN ss.cur_id IS NULL THEN 0 ELSE 1 END AS suspicious
         FROM scans s
         LEFT JOIN (
-            SELECT uid, name, 'student' AS role, NULL AS department FROM students
-            UNION ALL SELECT uid, name, 'faculty' AS role, department FROM faculty
-            UNION ALL SELECT uid, name, 'staff' AS role, department FROM staff
-            UNION ALL SELECT uid, name, 'visitor' AS role, NULL AS department FROM visitors
-            UNION ALL SELECT uid, name, 'admin' AS role, NULL AS department FROM admins
+            SELECT uid, name, 'student' AS role, NULL AS department, section, school_year FROM students
+            UNION ALL SELECT uid, name, 'faculty' AS role, department, NULL AS section, NULL AS school_year FROM faculty
+            UNION ALL SELECT uid, name, 'staff' AS role, department, NULL AS section, NULL AS school_year FROM staff
+            UNION ALL SELECT uid, name, 'visitor' AS role, NULL AS department, NULL AS section, NULL AS school_year FROM visitors
+            UNION ALL SELECT uid, name, 'event' AS role, NULL AS department, NULL AS section, NULL AS school_year FROM event_visitors
+            UNION ALL SELECT uid, name, 'admin' AS role, NULL AS department, NULL AS section, NULL AS school_year FROM admins
         ) p ON s.uid = p.uid
         LEFT JOIN admins a ON s.admin_uid = a.uid
         LEFT JOIN (
@@ -229,11 +272,16 @@ $sql = "SELECT s.id, s.uid, s.direction, s.created_at, s.admin_uid,
         ) ss ON ss.cur_id = s.id
         {$whereClause}";
 $orderBy = [
+    'time_desc' => 's.id DESC',
+    'time_asc' => 's.id ASC',
+    'name_asc' => "COALESCE(p.name, 'New User') ASC, s.id DESC",
+    'department_asc' => "COALESCE(p.department, ''), p.role, COALESCE(p.name, 'New User'), s.id DESC",
+    'role_asc' => "p.role, COALESCE(p.department, ''), COALESCE(p.name, 'New User'), s.id DESC",
     'department' => "COALESCE(p.department, ''), p.role, COALESCE(p.name, 'New User'), s.id",
     'role' => "p.role, COALESCE(p.department, ''), COALESCE(p.name, 'New User'), s.id",
     'name' => "COALESCE(p.name, 'New User'), s.id",
     'time' => 's.id',
-][$sort] ?? "COALESCE(p.department, ''), p.role, COALESCE(p.name, 'New User'), s.id";
+][$sort] ?? 's.id DESC';
 $sql .= " ORDER BY {$orderBy}";
 
 $result = $mysqli->query($sql);
@@ -248,6 +296,11 @@ if ($result) {
 $summary = report_summary($rows);
 $downloadNameBase = 'daily_scan_log_' . $dateFrom->format('Y-m-d') . '_to_' . $dateTo->format('Y-m-d');
 $groupedRows = grouped_report_rows($rows);
+$branding = report_branding($mysqli);
+$documentDate = date('F j, Y');
+$documentCode = 'SEM-DR';
+$revisionNumber = '01';
+$logoPath = '../../image/Capiz_State_University.png';
 
 $rowsByDay = [];
 $cursor = clone $dateFrom;
@@ -275,6 +328,11 @@ if ($format === 'csv') {
     header('Content-Type: text/csv; charset=utf-8');
     header('Content-Disposition: attachment; filename="' . $downloadNameBase . '.csv"');
     $output = fopen('php://output', 'w');
+    fputcsv($output, ['CAPIZ STATE UNIVERSITY', $branding['school_name']]);
+    fputcsv($output, [$branding['system_title'], 'DAILY ATTENDANCE RECORD']);
+    fputcsv($output, ['Document Type', 'DAILY SCAN LOG', 'Document Code', $documentCode]);
+    fputcsv($output, ['Revision No.', $revisionNumber, 'Effective Date', $documentDate]);
+    fputcsv($output, ['Report Period', $reportLabel]);
     fputcsv($output, ['Report Date', $reportLabel]);
     fputcsv($output, ['Total Scans', $summary['total']]);
     fputcsv($output, ['IN', $summary['in']]);
@@ -311,6 +369,8 @@ if ($format === 'xls') {
     echo '<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">';
     echo '<Styles>';
     echo '<Style ss:ID="Title"><Font ss:Bold="1" ss:Size="14"/><Alignment ss:Horizontal="Center"/></Style>';
+    echo '<Style ss:ID="DocumentHeader"><Font ss:Bold="1" ss:Size="12"/><Alignment ss:Horizontal="Center" ss:Vertical="Center"/></Style>';
+    echo '<Style ss:ID="DocumentMeta"><Font ss:Bold="1"/><Interior ss:Color="#F2F6F8" ss:Pattern="Solid"/><Borders><Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#B7C3CC"/><Border ss:Position="Left" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#B7C3CC"/><Border ss:Position="Right" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#B7C3CC"/><Border ss:Position="Top" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#B7C3CC"/></Borders></Style>';
     echo '<Style ss:ID="Header"><Font ss:Bold="1"/><Interior ss:Color="#D9EAF7" ss:Pattern="Solid"/><Borders><Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#7F8C8D"/><Border ss:Position="Left" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#7F8C8D"/><Border ss:Position="Right" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#7F8C8D"/><Border ss:Position="Top" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#7F8C8D"/></Borders><Alignment ss:Vertical="Top" ss:WrapText="1"/></Style>';
     echo '<Style ss:ID="Cell"><Borders><Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#B7C3CC"/><Border ss:Position="Left" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#B7C3CC"/><Border ss:Position="Right" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#B7C3CC"/><Border ss:Position="Top" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#B7C3CC"/></Borders><Alignment ss:Vertical="Top"/></Style>';
     echo '<Style ss:ID="Wrap"><Borders><Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#B7C3CC"/><Border ss:Position="Left" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#B7C3CC"/><Border ss:Position="Right" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#B7C3CC"/><Border ss:Position="Top" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#B7C3CC"/></Borders><Alignment ss:Vertical="Top" ss:WrapText="1"/></Style>';
@@ -324,6 +384,9 @@ if ($format === 'xls') {
         foreach ([150, 70, 120, 105, 130, 130, 260, 110, 70, 70, 80, 85, 150, 90] as $width) {
             echo '<Column ss:Width="' . $width . '"/>';
         }
+        echo '<Row ss:AutoFitHeight="0" ss:Height="24"><Cell ss:MergeAcross="12" ss:StyleID="DocumentHeader"><Data ss:Type="String">CAPIZ STATE UNIVERSITY - ' . xml_value($branding['school_name']) . '</Data></Cell></Row>';
+        echo '<Row ss:AutoFitHeight="0" ss:Height="24"><Cell ss:MergeAcross="12" ss:StyleID="DocumentHeader"><Data ss:Type="String">' . xml_value($branding['system_title']) . ' - DAILY ATTENDANCE RECORD</Data></Cell></Row>';
+        echo '<Row><Cell ss:StyleID="DocumentMeta"><Data ss:Type="String">Document Type</Data></Cell><Cell ss:MergeAcross="2" ss:StyleID="DocumentMeta"><Data ss:Type="String">DAILY SCAN LOG</Data></Cell><Cell ss:StyleID="DocumentMeta"><Data ss:Type="String">Document Code</Data></Cell><Cell ss:MergeAcross="1" ss:StyleID="DocumentMeta"><Data ss:Type="String">' . xml_value($documentCode) . '</Data></Cell><Cell ss:StyleID="DocumentMeta"><Data ss:Type="String">Revision No.</Data></Cell><Cell ss:MergeAcross="1" ss:StyleID="DocumentMeta"><Data ss:Type="String">' . xml_value($revisionNumber) . '</Data></Cell><Cell ss:StyleID="DocumentMeta"><Data ss:Type="String">Effective Date</Data></Cell><Cell ss:MergeAcross="3" ss:StyleID="DocumentMeta"><Data ss:Type="String">' . xml_value($documentDate) . '</Data></Cell></Row>';
         echo '<Row ss:AutoFitHeight="0" ss:Height="24"><Cell ss:MergeAcross="12" ss:StyleID="Title"><Data ss:Type="String">Daily Attendance Summary - ' . xml_value($dayKey) . '</Data></Cell></Row>';
         echo '<Row><Cell ss:StyleID="SummaryLabel"><Data ss:Type="String">Total scans</Data></Cell><Cell ss:StyleID="SummaryValue"><Data ss:Type="Number">' . $daySummary['total'] . '</Data></Cell><Cell ss:StyleID="SummaryLabel"><Data ss:Type="String">Overall IN</Data></Cell><Cell ss:StyleID="SummaryValue"><Data ss:Type="Number">' . $daySummary['in'] . '</Data></Cell><Cell ss:StyleID="SummaryLabel"><Data ss:Type="String">Overall OUT</Data></Cell><Cell ss:StyleID="SummaryValue"><Data ss:Type="Number">' . $daySummary['out'] . '</Data></Cell><Cell ss:StyleID="SummaryLabel"><Data ss:Type="String">People</Data></Cell><Cell ss:StyleID="SummaryValue"><Data ss:Type="Number">' . count($dayGroupedRows) . '</Data></Cell><Cell ss:StyleID="SummaryLabel"><Data ss:Type="String">Suspicious</Data></Cell><Cell ss:StyleID="SummaryValue"><Data ss:Type="Number">' . $daySummary['suspicious'] . '</Data></Cell><Cell ss:StyleID="SummaryLabel"><Data ss:Type="String">Unregistered</Data></Cell><Cell ss:StyleID="SummaryValue"><Data ss:Type="Number">' . $daySummary['unregistered'] . '</Data></Cell><Cell ss:StyleID="SummaryLabel"><Data ss:Type="String">Reset hour</Data></Cell><Cell ss:StyleID="SummaryValue"><Data ss:Type="String">' . (int) $resetHour . ':00</Data></Cell></Row>';
         echo '<Row><Cell ss:MergeAcross="12" ss:StyleID="Wrap"><Data ss:Type="String">One row per person. Sessions are paired in chronological order; unmatched scans are identified.</Data></Cell></Row>';
@@ -379,6 +442,61 @@ header('Content-Type: text/html; charset=utf-8');
     .report {
       max-width: 1280px;
       margin: 0 auto;
+    }
+    .document-header {
+      display: grid;
+      grid-template-columns: 76px 1fr 250px;
+      min-height: 92px;
+      margin-bottom: 16px;
+      border: 1px solid #111827;
+      background: #fff;
+    }
+    .document-logo {
+      width: 76px;
+      height: 92px;
+      padding: 5px;
+      object-fit: contain;
+      border-right: 1px solid #111827;
+    }
+    .document-heading {
+      display: grid;
+      place-items: center;
+      padding: 8px 14px;
+      text-align: center;
+      border-right: 1px solid #111827;
+    }
+    .document-school {
+      font-size: 15px;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+    .document-system {
+      font-size: 11px;
+      letter-spacing: .04em;
+    }
+    .document-title {
+      font-size: 18px;
+      font-weight: 700;
+    }
+    .document-meta {
+      display: grid;
+      grid-template-columns: 1fr 1.2fr;
+      font-size: 10px;
+    }
+    .document-meta span {
+      padding: 6px 8px;
+      border-bottom: 1px solid #111827;
+    }
+    .document-meta span:nth-last-child(-n+2) {
+      border-bottom: 0;
+    }
+    .document-meta span:nth-child(odd) {
+      border-right: 1px solid #111827;
+    }
+    .document-meta strong {
+      display: block;
+      margin-top: 2px;
+      font-size: 11px;
     }
     .report-header {
       display: flex;
@@ -493,10 +611,14 @@ header('Content-Type: text/html; charset=utf-8');
     @media (max-width: 760px) {
       .meta-grid { grid-template-columns: repeat(2, minmax(120px, 1fr)); }
       .report-title { font-size: 21px; }
+      .document-header { grid-template-columns: 58px 1fr; }
+      .document-logo { width: 58px; height: 84px; }
+      .document-meta { grid-column: 1 / -1; border-top: 1px solid #111827; }
     }
     @media print {
       body { background: #fff; color: #000; padding: 0; }
       .report-header .report-actions { display: none; }
+      .document-header { break-inside: avoid; }
       .meta-card, .table-card { box-shadow: none; }
       .meta-card, .table-card { border-color: #ddd; }
       th { position: static; }
@@ -509,6 +631,20 @@ header('Content-Type: text/html; charset=utf-8');
 </head>
 <body>
   <div class="report">
+    <header class="document-header">
+      <img class="document-logo" src="<?php echo h($logoPath); ?>" alt="Capiz State University logo" />
+      <div class="document-heading">
+        <div class="document-school">CAPIZ STATE UNIVERSITY - <?php echo h($branding['school_name']); ?></div>
+        <div class="document-system"><?php echo h($branding['system_title']); ?></div>
+        <div class="document-title">DAILY ATTENDANCE RECORD</div>
+      </div>
+      <div class="document-meta">
+        <span>Document Type<strong>DAILY SCAN LOG</strong></span>
+        <span>Document Code<strong><?php echo h($documentCode); ?></strong></span>
+        <span>Revision No.<strong><?php echo h($revisionNumber); ?></strong></span>
+        <span>Effective Date<strong><?php echo h($documentDate); ?></strong></span>
+      </div>
+    </header>
     <div class="report-header">
       <div>
         <h1 class="report-title">Daily Scan Log</h1>
@@ -517,8 +653,8 @@ header('Content-Type: text/html; charset=utf-8');
       <?php if (!$isPreview): ?>
       <div class="report-actions">
         <button class="btn primary" onclick="window.print()">Print</button>
-        <a class="btn" href="?date_from=<?php echo urlencode($dateFrom->format('Y-m-d')); ?>&date_to=<?php echo urlencode($dateTo->format('Y-m-d')); ?>&format=csv<?php echo $adminUidFilter !== '' ? '&admin_uid=' . urlencode($adminUidFilter) : ''; ?><?php echo $suspiciousOnly ? '&suspicious=1' : ''; ?>">Download CSV</a>
-        <a class="btn" href="?date_from=<?php echo urlencode($dateFrom->format('Y-m-d')); ?>&date_to=<?php echo urlencode($dateTo->format('Y-m-d')); ?>&format=xls<?php echo $adminUidFilter !== '' ? '&admin_uid=' . urlencode($adminUidFilter) : ''; ?><?php echo $suspiciousOnly ? '&suspicious=1' : ''; ?>">Download Excel</a>
+        <a class="btn" href="?<?php echo $exportQuery; ?>&format=csv">Download CSV</a>
+        <a class="btn" href="?<?php echo $exportQuery; ?>&format=xls">Download Excel</a>
       </div>
       <?php endif; ?>
     </div>

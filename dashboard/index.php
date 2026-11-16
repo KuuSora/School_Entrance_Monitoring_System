@@ -12,11 +12,11 @@ $isMasterAdmin = ($_SESSION['admin_role'] ?? 'admin') === 'master';
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>School Entrance Monitoring System</title>
-  <link rel="stylesheet" href="style.css?v=6">
+  <link rel="stylesheet" href="style.css?v=<?php echo (int) filemtime(__DIR__ . '/style.css'); ?>">
   <style>
     :root {
       --bg-color: #f8fbff;
-      --bg-gradient: linear-gradient(135deg, #f8fbff 0%, #1d4ed8 100%));
+      --bg-gradient: linear-gradient(135deg, #f8fbff 0%, #1d4ed8 100%);
       --card-bg: #ffffff;
       --text-color: #0f172a;
       --muted-color: #64748b;
@@ -190,7 +190,7 @@ $isMasterAdmin = ($_SESSION['admin_role'] ?? 'admin') === 'master';
     }
     .id-card {
       width: min(100%, 720px);
-      aspect-ratio: 2100 / 1236;
+      aspect-ratio: 2 / 3;
       min-height: 0;
       background: transparent;
       border-radius: 20px;
@@ -200,7 +200,7 @@ $isMasterAdmin = ($_SESSION['admin_role'] ?? 'admin') === 'master';
       font-family: "IBM Plex Sans", sans-serif;
     }
     .id-card-header {
-      background-image: url('../image/idcapsu.png');
+      background-image: url('../image/idcardtem.png');
       background-size: cover;
       background-position: center;
       height: 60px;
@@ -228,6 +228,12 @@ $isMasterAdmin = ($_SESSION['admin_role'] ?? 'admin') === 'master';
       margin-bottom: 4px;
     }
     .id-card-info { font-size: 14px; color: #555; margin-bottom: 2px; }
+
+    /* Portrait ID template preview */
+    .id-card-display .id-card {
+      width: min(100%, 340px);
+      aspect-ratio: 2 / 3;
+    }
   </style>
   <style>
     /* Dashboard Preview Layout */
@@ -241,7 +247,7 @@ $isMasterAdmin = ($_SESSION['admin_role'] ?? 'admin') === 'master';
     }
   </style>
 </head>
-<body>
+<body class="app-loading">
   <header class="topbar">
     <div class="topbar-brand">
       <img id="dashboardLogoTop" src="../image/Capiz_State_University.png" alt="CAPSU" class="topbar-logo" />
@@ -282,7 +288,8 @@ $isMasterAdmin = ($_SESSION['admin_role'] ?? 'admin') === 'master';
         <span class="brand-dot"><img id="dashboardLogoSide" src="../image/Capiz_State_University.png" alt="CAPSU"></span>
         <span class="brand-text" id="schoolNameText">CAPSU GATE</span>
       </div>
-      <button class="tab-btn active" data-tab="dashboardTab" title="Live Preview">
+      <div class="nav-capsule">
+        <button class="tab-btn active" data-tab="dashboardTab" title="Live Preview">
         <span class="tab-icon" aria-hidden="true">
           <svg viewBox="0 0 24 24" role="img" focusable="false">
             <path d="M4 13h6V4H4v9zm0 7h6v-5H4v5zm10 0h6v-9h-6v9zm0-16v5h6V4h-6z" />
@@ -334,21 +341,38 @@ $isMasterAdmin = ($_SESSION['admin_role'] ?? 'admin') === 'master';
         </span>
         <span class="tab-label">Settings</span>
       </button>
+      </div>
     </nav>
     <main class="main">
       <!-- Visual ID Card Display -->
       <div id="dashboardTab" class="tab-content active">
-        <section class="sectionlivedashboard">
+        <section class="sectionlivedashboard dashboard-loading" aria-busy="true">
           <div class="preview-layout">
+            <div class="dashboard-hero">
+              <div class="dashboard-hero-copy">
+                <span class="dashboard-hero-kicker">Live monitoring</span>
+                <h1>LIVE S.E.M.S DASHBOARD</h1>
+                <p>Permanent view for IN/OUT scans</p>
+              </div>
+              <div class="dashboard-hero-actions">
+                <div class="dashboard-last-update">
+                  <span>Last update</span>
+                  <strong id="dashboardLastUpdate">Waiting for data...</strong>
+                </div>
+                <button type="button" class="dashboard-refresh-btn" id="dashboardRefreshBtn" title="Refresh live scans" aria-label="Refresh live scans">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.9-4M4 5v4h4M4 13a8 8 0 0 0 14.9 4M20 19v-4h-4"/></svg>
+                </button>
+              </div>
+            </div>
             <div class="top-row">
               <aside class="panel-fixed" id="scanLogPanel">
                 <div class="panel-header">
                   <div>
-                    <h2 class="panel-title"> LIVE S.E.M.S DASHBOARD</h2>
-                    <p class="panel-note">Permanent view for in/out scans</p>
+                    <h2 class="panel-title">Recent Scans</h2>
                   </div>
+                  <span class="panel-live-indicator"><i></i> Live</span>
                 </div>
-                <div class="status" id="status">Loading...</div>
+                <div class="status" id="status">Connecting to live data...</div>
                 <div class="panel-table">
                   <table>
                     <thead>
@@ -360,12 +384,27 @@ $isMasterAdmin = ($_SESSION['admin_role'] ?? 'admin') === 'master';
                         <th>Time</th>
                       </tr>
                     </thead>
-                    <tbody id="rows"></tbody>
+                    <tbody id="rows">
+                      <tr class="skeleton-row" aria-hidden="true"><td><span></span></td><td><span></span></td><td><span></span></td><td><span></span></td><td><span></span></td></tr>
+                      <tr class="skeleton-row" aria-hidden="true"><td><span></span></td><td><span></span></td><td><span></span></td><td><span></span></td><td><span></span></td></tr>
+                      <tr class="skeleton-row" aria-hidden="true"><td><span></span></td><td><span></span></td><td><span></span></td><td><span></span></td><td><span></span></td></tr>
+                      <tr class="skeleton-row" aria-hidden="true"><td><span></span></td><td><span></span></td><td><span></span></td><td><span></span></td><td><span></span></td></tr>
+                      <tr class="skeleton-row" aria-hidden="true"><td><span></span></td><td><span></span></td><td><span></span></td><td><span></span></td><td><span></span></td></tr>
+                    </tbody>
                   </table>
+                </div>
+                <div class="scan-panel-footer">
+                  <button type="button" class="btn secondary compact" id="viewAllLogsBtn">View All Logs <span aria-hidden="true">→</span></button>
                 </div>
               </aside>
               <div class="id-card-container">
-                <div id="idCardDisplay" class="id-card-display">
+                <div class="id-preview-panel">
+                  <div class="panel-header">
+                    <h2 class="panel-title">ID Preview</h2>
+                    <span class="panel-live-indicator"><i></i> Portrait</span>
+                  </div>
+                  <div class="id-preview-stage">
+                <div id="idCardDisplay" class="id-card-display hidden">
                   <div class="id-card">
                     <div class="id-card-base"></div>
                     <div class="id-card-content">
@@ -374,20 +413,36 @@ $isMasterAdmin = ($_SESSION['admin_role'] ?? 'admin') === 'master';
                           <img id="idCardPhoto" src="../image/nophoto_s.png" alt="User Photo">
                         </div>
                         <div class="id-card-info-area">
-                          <div id="idCardName" class="id-card-name">Sample Name</div>
+                          <div id="idCardName" class="id-card-name"></div>
                           <div id="idCardDepartment" class="id-card-department"></div>
-                          <div id="idCardRole" class="id-card-role">Student</div>
+                          <div id="idCardSection" class="id-card-section"></div>
+                          <div id="idCardRole" class="id-card-role"></div>
                         </div>
                         <div class="id-card-id-area">
-                          <div id="idCardId" class="id-card-id">ID: 123456</div>
+                          <div id="idCardId" class="id-card-id"></div>
                         </div>
                       </div>
                     </div>
                   </div>
                 </div>
-                <div id="idCardPlaceholder" class="id-card-placeholder hidden">Waiting for next scan...</div>
-              <div class="stats-column">
-                <div class="stats-cards">
+                <div id="idCardPlaceholder" class="id-card-placeholder">
+                  <div class="dashboard-placeholder-content">
+                    <span class="id-card-skeleton-banner"></span>
+                    <span class="id-card-skeleton-photo"></span>
+                    <span class="id-card-skeleton-line id-card-skeleton-line-wide"></span>
+                    <span class="id-card-skeleton-line id-card-skeleton-line-medium"></span>
+                  </div>
+                </div>
+                  </div>
+                </div>
+                </div>
+            </div>
+              <div class="stats-column" id="dashboardStats" aria-label="Dashboard statistics">
+                <button type="button" class="stats-collapse-toggle" id="statsCollapseToggle" aria-expanded="false" aria-controls="dashboardStatsCards">
+                  <span class="stats-collapse-label">Stats</span>
+                  <span class="stats-collapse-icon" aria-hidden="true">+</span>
+                </button>
+                <div class="stats-cards" id="dashboardStatsCards">
                   <div class="stat-item stat-today" data-tab="dailyLogsTab" role="button" tabindex="0">
                     <span class="stat-label">Today Scans</span>
                     <span class="stat-value" id="todayTotal">-</span>
@@ -422,7 +477,6 @@ $isMasterAdmin = ($_SESSION['admin_role'] ?? 'admin') === 'master';
                   <?php endif; ?>
                 </div>
               </div>
-            </div>
             </div>
           </div>
         </section>
@@ -607,7 +661,9 @@ $isMasterAdmin = ($_SESSION['admin_role'] ?? 'admin') === 'master';
           <p class="sub">Scan a card first to view or register details.</p>
           <div class="register-mode-tabs" role="tablist" aria-label="Card registration actions">
             <button type="button" class="register-mode-tab active" data-register-mode="register" role="tab" aria-selected="true">Register New Card</button>
+            <?php if ($isMasterAdmin): ?>
             <button type="button" class="register-mode-tab" data-register-mode="edit" role="tab" aria-selected="false">Edit Card</button>
+            <?php endif; ?>
           </div>
           <div id="scanPrompt" class="card scan-prompt">
             <div class="scan-icon" aria-hidden="true">
@@ -618,7 +674,9 @@ $isMasterAdmin = ($_SESSION['admin_role'] ?? 'admin') === 'master';
             <div class="scan-text">
               <h3 id="scanPromptTitle">Scan an RFID Card</h3>
               <p id="scanPromptText">Hold the card near the reader to load person details.</p>
-              <button type="button" class="btn secondary compact hidden" id="editScanBtn">Scan Card to Edit</button>
+            <?php if ($isMasterAdmin): ?>
+            <button type="button" class="btn secondary compact hidden" id="editScanBtn">Scan Card to Edit</button>
+            <?php endif; ?>
             </div>
           </div>
 
@@ -673,6 +731,22 @@ $isMasterAdmin = ($_SESSION['admin_role'] ?? 'admin') === 'master';
                 <label>Valid Until</label>
                 <input id="viewValidUntil" disabled />
               </div>
+              <div class="field role-field role-event">
+                <label>Event</label>
+                <input id="viewEventName" disabled />
+              </div>
+              <div class="field role-field role-event">
+                <label>Event Type</label>
+                <input id="viewEventType" disabled />
+              </div>
+              <div class="field role-field role-event">
+                <label>Valid From</label>
+                <input id="viewValidFrom" disabled />
+              </div>
+              <div class="field role-field role-event">
+                <label>Valid Until</label>
+                <input id="viewEventValidUntil" disabled />
+              </div>
               <div class="field">
                 <label>Phone</label>
                 <input id="viewPhone" disabled />
@@ -687,7 +761,9 @@ $isMasterAdmin = ($_SESSION['admin_role'] ?? 'admin') === 'master';
               </div>
             </div>
             <div class="form-actions">
+              <?php if ($isMasterAdmin): ?>
               <button class="btn secondary" type="button" id="editRegistered">Edit Details</button>
+              <?php endif; ?>
             </div>
           </div>
 
@@ -708,15 +784,33 @@ $isMasterAdmin = ($_SESSION['admin_role'] ?? 'admin') === 'master';
                 </div>
                 <div class="field role-field role-student">
                   <label for="regCourse">Course</label>
-                  <input id="regCourse" name="course" />
+                  <input id="regCourse" name="course" list="courseSuggestions" placeholder="Type or select a course" />
+                  <datalist id="courseSuggestions">
+                    <option value="Bachelor of Science in Information Technology">
+                    <option value="Bachelor of Science in Computer Science">
+                    <option value="Bachelor of Science in Business Administration">
+                    <option value="Bachelor of Science in Education">
+                  </datalist>
                 </div>
                 <div class="field role-field role-student">
                   <label for="regSchoolYear">School Year</label>
-                  <input id="regSchoolYear" name="school_year" />
+                  <select id="regSchoolYear" name="school_year">
+                    <option value="">Select year level</option>
+                    <option value="1">Year 1</option>
+                    <option value="2">Year 2</option>
+                    <option value="3">Year 3</option>
+                    <option value="4">Year 4</option>
+                  </select>
                 </div>
                 <div class="field role-field role-student">
                   <label for="regSection">Section</label>
-                  <input id="regSection" name="section" />
+                  <select id="regSection" name="section">
+                    <option value="">Select section</option>
+                    <option value="A">Section A</option>
+                    <option value="B">Section B</option>
+                    <option value="C">Section C</option>
+                    <option value="D">Section D</option>
+                  </select>
                 </div>
                 <div class="field role-field role-faculty">
                   <label for="regFacultyId">Faculty ID</label>
@@ -738,6 +832,27 @@ $isMasterAdmin = ($_SESSION['admin_role'] ?? 'admin') === 'master';
                   <label for="regValidUntil">Valid Until</label>
                   <input id="regValidUntil" name="valid_until" placeholder="YYYY-MM-DD" />
                 </div>
+                <div class="field role-field role-event">
+                  <label for="regEventName">Event Name</label>
+                  <input id="regEventName" name="event_name" placeholder="LGU, Graduation, or event name" />
+                </div>
+                <div class="field role-field role-event">
+                  <label for="regEventType">Event Type</label>
+                  <select id="regEventType" name="event_type">
+                    <option value="">Select event type</option>
+                    <option value="LGU">LGU</option>
+                    <option value="Graduation">Graduation</option>
+                    <option value="Big Event">Big Event</option>
+                  </select>
+                </div>
+                <div class="field role-field role-event">
+                  <label for="regValidFrom">Access Starts</label>
+                  <input id="regValidFrom" name="valid_from" type="datetime-local" />
+                </div>
+                <div class="field role-field role-event">
+                  <label for="regEventValidUntil">Access Ends</label>
+                  <input id="regEventValidUntil" name="event_valid_until" type="datetime-local" />
+                </div>
                 <div class="field">
                   <label for="regPhone">Phone</label>
                   <input id="regPhone" name="phone" />
@@ -755,6 +870,7 @@ $isMasterAdmin = ($_SESSION['admin_role'] ?? 'admin') === 'master';
                     <option value="staff">Staff</option>
                     <?php endif; ?>
                     <option value="visitor">Visitor</option>
+                    <option value="event">Event Guest</option>
                     <?php if ($isMasterAdmin): ?>
                     <option value="admin">Admin</option>
                     <?php endif; ?>
@@ -879,6 +995,14 @@ $isMasterAdmin = ($_SESSION['admin_role'] ?? 'admin') === 'master';
               <div class="daily-range-badge"><span></span><strong id="dailyRangeLabel">Today</strong></div>
             </div>
             <div class="daily-report-filters">
+              <div class="daily-filter-group daily-filter-group-range">
+                <div class="daily-filter-group-title">
+                  <label class="daily-filter-group-toggle" for="dailyUseDateRange">
+                    <input type="checkbox" id="dailyUseDateRange" checked />
+                    <span>Date range</span>
+                  </label>
+                  <small>Choose the report period</small>
+                </div>
               <div class="daily-filter daily-filter-date">
                 <label for="dailyReportFrom">From</label>
                 <input id="dailyReportFrom" class="daily-report-date" type="date" />
@@ -889,8 +1013,18 @@ $isMasterAdmin = ($_SESSION['admin_role'] ?? 'admin') === 'master';
               </div>
               <div class="daily-filter daily-filter-week">
                 <label>&nbsp;</label>
+                <button type="button" class="btn secondary compact" id="dailyTodayBtn">This day</button>
                 <button type="button" class="btn secondary compact" id="dailyThisWeekBtn">This week</button>
               </div>
+              </div>
+              <div class="daily-filter-group daily-filter-group-filter">
+                <div class="daily-filter-group-title">
+                  <label class="daily-filter-group-toggle" for="dailyUseFilters">
+                    <input type="checkbox" id="dailyUseFilters" />
+                    <span>Filter results</span>
+                  </label>
+                  <small>Limit who appears in the report</small>
+                </div>
               <div class="daily-filter daily-filter-person">
                 <label for="dailyPersonFilter">Individual</label>
                 <input id="dailyPersonFilter" type="search" placeholder="Search name..." autocomplete="off" />
@@ -907,16 +1041,28 @@ $isMasterAdmin = ($_SESSION['admin_role'] ?? 'admin') === 'master';
                   <option value="faculty">Faculty</option>
                   <option value="staff">Staff</option>
                   <option value="visitor">Visitor</option>
+                  <option value="event">Event Guest</option>
                   <option value="admin">Admin</option>
                 </select>
               </div>
-              <div class="daily-filter">
-                <label for="dailySort">Sort by</label>
-                <select id="dailySort">
-                  <option value="department">Department</option>
-                  <option value="role">Role</option>
-                  <option value="name">Name</option>
-                  <option value="time">Scan time</option>
+              <div class="daily-filter daily-student-filter hidden" id="dailySectionFilterWrap">
+                <label for="dailySectionFilter">Student section</label>
+                <select id="dailySectionFilter">
+                  <option value="">All sections</option>
+                  <option value="A">Section A</option>
+                  <option value="B">Section B</option>
+                  <option value="C">Section C</option>
+                  <option value="D">Section D</option>
+                </select>
+              </div>
+              <div class="daily-filter daily-student-filter hidden" id="dailySchoolYearFilterWrap">
+                <label for="dailySchoolYearFilter">Year level</label>
+                <select id="dailySchoolYearFilter">
+                  <option value="">All year levels</option>
+                  <option value="1">Year 1</option>
+                  <option value="2">Year 2</option>
+                  <option value="3">Year 3</option>
+                  <option value="4">Year 4</option>
                 </select>
               </div>
               <div class="daily-filter">
@@ -925,21 +1071,41 @@ $isMasterAdmin = ($_SESSION['admin_role'] ?? 'admin') === 'master';
                   <option value="">All admins</option>
                 </select>
               </div>
+              </div>
+              <div class="daily-filter-group daily-filter-group-sort">
+                <div class="daily-filter-group-title">
+                  <label class="daily-filter-group-toggle" for="dailyUseSort">
+                    <input type="checkbox" id="dailyUseSort" />
+                    <span>Sort results</span>
+                  </label>
+                  <small>Choose the display order</small>
+                </div>
+                <div class="daily-filter daily-filter-sort">
+                  <label for="dailySort">Show results by</label>
+                  <select id="dailySort">
+                    <option value="time_desc">Newest scans first</option>
+                    <option value="time_asc">Oldest scans first</option>
+                    <option value="name_asc">Student/person name A-Z</option>
+                    <option value="department_asc">Department A-Z</option>
+                    <option value="role_asc">Role A-Z</option>
+                  </select>
+                </div>
+                <label class="daily-filter-check daily-sort-check" for="dailySuspiciousOnly">
+                  <input type="checkbox" id="dailySuspiciousOnly" />
+                  <span>Only suspicious scans</span>
+                </label>
+              </div>
             </div>
             <div class="daily-report-toolbar-footer">
-              <label class="daily-filter-check" for="dailySuspiciousOnly">
-                <input type="checkbox" id="dailySuspiciousOnly" />
-                <span>Only suspicious scans</span>
-              </label>
               <div class="daily-export-panel">
                 <div class="daily-export-copy">
                   <strong>Ready to export?</strong>
                   <span>Use the preview to check your filters first.</span>
                 </div>
                 <div class="daily-report-actions">
-                  <button type="button" class="btn secondary compact" id="dailyPrintBtn">Print</button>
-                  <button type="button" class="btn secondary compact" id="dailyCsvBtn">CSV</button>
-                  <button type="button" class="btn compact daily-excel-btn" id="dailyXlsBtn">Export report</button>
+                  <button type="button" class="btn secondary compact" id="dailyPrintBtn">Print report</button>
+                  <button type="button" class="btn secondary compact" id="dailyCsvBtn">Download CSV</button>
+                  <button type="button" class="btn compact daily-excel-btn" id="dailyXlsBtn">Download Excel</button>
                 </div>
               </div>
             </div>
@@ -1138,6 +1304,7 @@ $isMasterAdmin = ($_SESSION['admin_role'] ?? 'admin') === 'master';
               <option value="faculty">Faculty</option>
               <option value="staff">Staff</option>
               <option value="visitor">Visitor</option>
+              <option value="event">Event Guest</option>
               <option value="admin">Admin</option>
             </select>
             <button type="button" class="btn secondary compact" id="dailyLogSearchBtn">Search</button>
@@ -1201,12 +1368,41 @@ $isMasterAdmin = ($_SESSION['admin_role'] ?? 'admin') === 'master';
     </div>
     <?php endif; ?>
 
+    <div id="profileAccessDialog" class="profile-access-dialog hidden" role="dialog" aria-modal="true" aria-labelledby="profileAccessTitle">
+      <div class="profile-access-backdrop" data-close-profile-access></div>
+      <div class="profile-access-panel">
+        <div class="profile-access-icon" aria-hidden="true">!</div>
+        <h2 id="profileAccessTitle">Master Admin approval required</h2>
+        <p>Viewing this user profile and scan history is restricted. Please contact the Security Admin or Master Admin to continue.</p>
+        <button type="button" class="btn secondary profile-access-cancel" data-close-profile-access>Cancel</button>
+      </div>
+    </div>
+
   </div>
 
   <script src="vendor/chart.umd.min.js"></script>
   <script>
     const rowsEl = document.getElementById('rows');
+    const liveDashboardEl = document.querySelector('.sectionlivedashboard');
+    let dashboardInitialLoadComplete = false;
     const statusEl = document.getElementById('status');
+    const dashboardLastUpdateEl = document.getElementById('dashboardLastUpdate');
+    const dashboardRefreshBtnEl = document.getElementById('dashboardRefreshBtn');
+    const viewAllLogsBtnEl = document.getElementById('viewAllLogsBtn');
+    const dashboardStatsEl = document.getElementById('dashboardStats');
+    const statsCollapseToggleEl = document.getElementById('statsCollapseToggle');
+
+    function updateDashboardZoomScale() {
+      const screenWidth = Number(window.screen && window.screen.width) || window.innerWidth;
+      const viewportWidth = Number(window.innerWidth) || screenWidth;
+      const browserScale = screenWidth > 0 ? screenWidth / viewportWidth : 1;
+      const previewScale = Math.max(1.05, Math.min(1.65, 1.05 / browserScale));
+      document.documentElement.style.setProperty('--dashboard-id-zoom-scale', previewScale.toFixed(3));
+    }
+
+    updateDashboardZoomScale();
+    window.addEventListener('resize', updateDashboardZoomScale);
+
     const adminFilterEl = document.getElementById('adminFilter');
     const suspiciousOnlyEl = document.getElementById('suspiciousOnly');
     const todayTotalEl = document.getElementById('todayTotal');
@@ -1285,6 +1481,10 @@ $isMasterAdmin = ($_SESSION['admin_role'] ?? 'admin') === 'master';
     const viewDepartmentEl = document.getElementById('viewDepartment');
     const viewPurposeEl = document.getElementById('viewPurpose');
     const viewValidUntilEl = document.getElementById('viewValidUntil');
+    const viewEventNameEl = document.getElementById('viewEventName');
+    const viewEventTypeEl = document.getElementById('viewEventType');
+    const viewValidFromEl = document.getElementById('viewValidFrom');
+    const viewEventValidUntilEl = document.getElementById('viewEventValidUntil');
     const viewPhotoEl = document.getElementById('viewPhoto');
     if (viewPhotoEl) {
       viewPhotoEl.onerror = function() {
@@ -1301,9 +1501,111 @@ $isMasterAdmin = ($_SESSION['admin_role'] ?? 'admin') === 'master';
     }
     const idCardNameEl = document.getElementById('idCardName');
     const idCardDepartmentEl = document.getElementById('idCardDepartment');
+    const idCardSectionEl = document.getElementById('idCardSection');
     const idCardRoleEl = document.getElementById('idCardRole');
     const idCardIdEl = document.getElementById('idCardId');
     const idCardPlaceholderEl = document.getElementById('idCardPlaceholder');
+    const idCardInspectOrigins = new Map();
+
+    function closeIdCardInspect() {
+      [idCardDisplayEl, idCardPlaceholderEl].forEach(element => {
+        if (!element) return;
+        element.classList.remove('is-inspecting');
+        const origin = idCardInspectOrigins.get(element);
+        if (origin && origin.parent && origin.parent.isConnected) {
+          origin.parent.insertBefore(element, origin.nextSibling && origin.nextSibling.parentNode === origin.parent ? origin.nextSibling : null);
+        }
+        element.style.cssText = origin ? origin.style : '';
+        const card = element.querySelector('.id-card');
+        if (card && origin) card.style.cssText = origin.cardStyle;
+        idCardInspectOrigins.delete(element);
+      });
+      document.body.classList.remove('id-card-inspecting');
+    }
+
+    function toggleIdCardInspect(element) {
+      if (!element) return;
+      const inspecting = element.classList.toggle('is-inspecting');
+      if (inspecting) {
+        idCardInspectOrigins.set(element, {
+          parent: element.parentNode,
+          nextSibling: element.nextSibling,
+          style: element.style.cssText,
+          cardStyle: element.querySelector('.id-card') ? element.querySelector('.id-card').style.cssText : ''
+        });
+        [idCardDisplayEl, idCardPlaceholderEl].forEach(otherElement => {
+          if (otherElement && otherElement !== element) otherElement.classList.remove('is-inspecting');
+        });
+        document.body.appendChild(element);
+        const viewportWidth = document.documentElement.clientWidth || window.innerWidth;
+        const viewportHeight = document.documentElement.clientHeight || window.innerHeight;
+        let inspectWidth = Math.min(viewportWidth * 0.34, 460);
+        let inspectHeight = inspectWidth * 1.5;
+        if (inspectHeight > viewportHeight * 0.84) {
+          inspectHeight = viewportHeight * 0.84;
+          inspectWidth = inspectHeight / 1.5;
+        }
+        element.style.setProperty('position', 'fixed', 'important');
+        element.style.setProperty('left', '50vw', 'important');
+        element.style.setProperty('top', '50vh', 'important');
+        element.style.setProperty('right', 'auto', 'important');
+        element.style.setProperty('bottom', 'auto', 'important');
+        element.style.setProperty('width', `${inspectWidth}px`, 'important');
+        element.style.setProperty('height', `${inspectHeight}px`, 'important');
+        element.style.setProperty('max-width', 'none', 'important');
+        element.style.setProperty('max-height', 'none', 'important');
+        element.style.setProperty('margin-left', `${-inspectWidth / 2}px`, 'important');
+        element.style.setProperty('margin-top', `${-inspectHeight / 2}px`, 'important');
+        element.style.setProperty('padding', '0', 'important');
+        element.style.setProperty('border', '0', 'important');
+        element.style.setProperty('border-radius', '14px', 'important');
+        element.style.setProperty('transform', 'none', 'important');
+        element.style.setProperty('z-index', '3001', 'important');
+        element.style.setProperty('display', 'grid', 'important');
+        element.style.setProperty('place-items', 'center', 'important');
+        const inspectedCard = element.querySelector('.id-card');
+        if (inspectedCard) {
+          inspectedCard.style.width = '100%';
+          inspectedCard.style.height = '100%';
+          inspectedCard.style.maxWidth = 'none';
+          inspectedCard.style.maxHeight = 'none';
+          inspectedCard.style.transform = 'none';
+        }
+        document.body.classList.add('id-card-inspecting');
+      } else {
+        closeIdCardInspect();
+      }
+    }
+
+    [idCardDisplayEl, idCardPlaceholderEl].forEach(element => {
+      if (!element) return;
+      element.setAttribute('role', 'button');
+      element.setAttribute('tabindex', '0');
+      element.setAttribute('aria-label', 'Inspect ID card');
+      element.addEventListener('click', event => {
+        event.stopPropagation();
+        toggleIdCardInspect(element);
+      });
+      element.addEventListener('keydown', event => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          toggleIdCardInspect(element);
+        }
+      });
+    });
+
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape') closeIdCardInspect();
+    });
+
+    document.addEventListener('click', event => {
+      if (document.body.classList.contains('id-card-inspecting') &&
+          !event.target.closest('.id-card-display.is-inspecting, .id-card-placeholder.is-inspecting')) {
+        closeIdCardInspect();
+      }
+    });
+
+    const profileAccessDialogEl = document.getElementById('profileAccessDialog');
     const userProfileModalEl = document.getElementById('userProfileModal');
     const profileLoadingEl = document.getElementById('profileLoading');
     const profileContentEl = document.getElementById('profileContent');
@@ -1354,13 +1656,21 @@ $isMasterAdmin = ($_SESSION['admin_role'] ?? 'admin') === 'master';
     const deviceStatusGroupEl = document.getElementById('deviceStatusGroup');
     const dailyReportFromEl = document.getElementById('dailyReportFrom');
     const dailyReportToEl = document.getElementById('dailyReportTo');
+    const dailyTodayBtnEl = document.getElementById('dailyTodayBtn');
     const dailyThisWeekBtnEl = document.getElementById('dailyThisWeekBtn');
     const dailyAdminFilterEl = document.getElementById('dailyAdminFilter');
     const dailyDepartmentFilterEl = document.getElementById('dailyDepartmentFilter');
     const dailyRoleFilterEl = document.getElementById('dailyRoleFilter');
+    const dailySectionFilterEl = document.getElementById('dailySectionFilter');
+    const dailySectionFilterWrapEl = document.getElementById('dailySectionFilterWrap');
+    const dailySchoolYearFilterEl = document.getElementById('dailySchoolYearFilter');
+    const dailySchoolYearFilterWrapEl = document.getElementById('dailySchoolYearFilterWrap');
     const dailyPersonFilterEl = document.getElementById('dailyPersonFilter');
     const dailySortEl = document.getElementById('dailySort');
     const dailySuspiciousOnlyEl = document.getElementById('dailySuspiciousOnly');
+    const dailyUseDateRangeEl = document.getElementById('dailyUseDateRange');
+    const dailyUseFiltersEl = document.getElementById('dailyUseFilters');
+    const dailyUseSortEl = document.getElementById('dailyUseSort');
     const dailyPreviewFrameEl = document.getElementById('dailyPreviewFrame');
     const dailyRangeLabelEl = document.getElementById('dailyRangeLabel');
     const dailyPreviewRangeEl = document.getElementById('dailyPreviewRange');
@@ -1392,6 +1702,7 @@ $isMasterAdmin = ($_SESSION['admin_role'] ?? 'admin') === 'master';
       roleFaculty: '#0f766e',
       roleStaff: '#f59e0b',
       roleVisitor: '#0ea5e9',
+      roleEvent: '#d97706',
       roleUnknown: '#94a3b8',
       inTotal: '#1d4ed8',
       outTotal: '#dc2626'
@@ -1483,29 +1794,91 @@ $isMasterAdmin = ($_SESSION['admin_role'] ?? 'admin') === 'master';
       sunday.setDate(monday.getDate() + 6);
       if (dailyReportFromEl) dailyReportFromEl.value = formatLocalDateInput(monday);
       if (dailyReportToEl) dailyReportToEl.value = formatLocalDateInput(sunday);
+      if (dailyUseDateRangeEl) dailyUseDateRangeEl.checked = true;
+      updateDailyReportSections();
       refreshDailyPreview();
+    }
+
+    function setTodayRange() {
+      const today = formatLocalDateInput(new Date());
+      if (dailyReportFromEl) dailyReportFromEl.value = today;
+      if (dailyReportToEl) dailyReportToEl.value = today;
+      if (dailyUseDateRangeEl) dailyUseDateRangeEl.checked = true;
+      updateDailyReportSections();
+      refreshDailyPreview();
+    }
+
+    function updateDailyReportSections() {
+      const sections = [
+        [dailyUseDateRangeEl, '.daily-filter-group-range'],
+        [dailyUseFiltersEl, '.daily-filter-group-filter'],
+        [dailyUseSortEl, '.daily-filter-group-sort']
+      ];
+      sections.forEach(([toggle, selector]) => {
+        const group = document.querySelector(selector);
+        if (!group || !toggle) return;
+        group.classList.toggle('is-active', toggle.checked);
+        group.querySelectorAll('input:not([type="checkbox"]), select, button').forEach(control => {
+          control.disabled = !toggle.checked;
+        });
+      });
+      if (dailySuspiciousOnlyEl) {
+        dailySuspiciousOnlyEl.disabled = !dailyUseSortEl || !dailyUseSortEl.checked;
+      }
+    }
+
+    function activateDailySection(toggle) {
+      if (toggle) {
+        toggle.checked = true;
+        updateDailyReportSections();
+      }
+    }
+
+    function updateStudentReportFilters() {
+      const isStudent = dailyRoleFilterEl && dailyRoleFilterEl.value === 'student';
+      [dailySectionFilterWrapEl, dailySchoolYearFilterWrapEl].forEach(element => {
+        if (element) element.classList.toggle('hidden', !isStudent);
+      });
+      if (!isStudent) {
+        if (dailySectionFilterEl) dailySectionFilterEl.value = '';
+        if (dailySchoolYearFilterEl) dailySchoolYearFilterEl.value = '';
+      }
+    }
+
+    function appendDailyReportFilters(url) {
+      if (dailyUseFiltersEl && dailyUseFiltersEl.checked) {
+        const adminUid = dailyAdminFilterEl ? dailyAdminFilterEl.value : '';
+        if (adminUid) url.searchParams.set('admin_uid', adminUid);
+        const department = dailyDepartmentFilterEl ? dailyDepartmentFilterEl.value.trim() : '';
+        if (department) url.searchParams.set('department', department);
+        const role = dailyRoleFilterEl ? dailyRoleFilterEl.value : '';
+        if (role) url.searchParams.set('role', role);
+        if (role === 'student') {
+          const section = dailySectionFilterEl ? dailySectionFilterEl.value : '';
+          const schoolYear = dailySchoolYearFilterEl ? dailySchoolYearFilterEl.value : '';
+          if (section) url.searchParams.set('section', section);
+          if (schoolYear) url.searchParams.set('school_year', schoolYear);
+        }
+        const personName = dailyPersonFilterEl ? dailyPersonFilterEl.value.trim() : '';
+        if (personName) url.searchParams.set('person_name', personName);
+      }
+      if (dailyUseSortEl && dailyUseSortEl.checked && dailySortEl && dailySortEl.value) {
+        url.searchParams.set('sort', dailySortEl.value);
+      }
+      if (dailyUseSortEl && dailyUseSortEl.checked && dailySuspiciousOnlyEl && dailySuspiciousOnlyEl.checked) {
+        url.searchParams.set('suspicious', '1');
+      }
     }
 
     function openDailyReport(format) {
       const url = new URL('../api/scans/daily_report.php', window.location.href);
       const range = getDailyReportRange();
-      url.searchParams.set('date_from', range.from);
-      url.searchParams.set('date_to', range.to);
+      if (!dailyUseDateRangeEl || dailyUseDateRangeEl.checked) {
+        url.searchParams.set('date_from', range.from);
+        url.searchParams.set('date_to', range.to);
+      }
       url.searchParams.set('format', format);
-      const adminUid = dailyAdminFilterEl ? dailyAdminFilterEl.value : '';
-      if (adminUid) {
-        url.searchParams.set('admin_uid', adminUid);
-      }
-      const department = dailyDepartmentFilterEl ? dailyDepartmentFilterEl.value.trim() : '';
-      if (department) url.searchParams.set('department', department);
-      const role = dailyRoleFilterEl ? dailyRoleFilterEl.value : '';
-      if (role) url.searchParams.set('role', role);
-      const personName = dailyPersonFilterEl ? dailyPersonFilterEl.value.trim() : '';
-      if (personName) url.searchParams.set('person_name', personName);
-      if (dailySortEl && dailySortEl.value) url.searchParams.set('sort', dailySortEl.value);
-      if (dailySuspiciousOnlyEl && dailySuspiciousOnlyEl.checked) {
-        url.searchParams.set('suspicious', '1');
-      }
+      appendDailyReportFilters(url);
 
       if (format === 'print') {
         const win = window.open(url.toString(), '_blank', 'noopener');
@@ -1524,24 +1897,13 @@ $isMasterAdmin = ($_SESSION['admin_role'] ?? 'admin') === 'master';
       }
       const url = new URL('../api/scans/daily_report.php', window.location.href);
       const range = getDailyReportRange();
-      url.searchParams.set('date_from', range.from);
-      url.searchParams.set('date_to', range.to);
+      if (!dailyUseDateRangeEl || dailyUseDateRangeEl.checked) {
+        url.searchParams.set('date_from', range.from);
+        url.searchParams.set('date_to', range.to);
+      }
       url.searchParams.set('format', 'print');
       url.searchParams.set('preview', '1');
-      const adminUid = dailyAdminFilterEl ? dailyAdminFilterEl.value : '';
-      if (adminUid) {
-        url.searchParams.set('admin_uid', adminUid);
-      }
-      const department = dailyDepartmentFilterEl ? dailyDepartmentFilterEl.value.trim() : '';
-      if (department) url.searchParams.set('department', department);
-      const role = dailyRoleFilterEl ? dailyRoleFilterEl.value : '';
-      if (role) url.searchParams.set('role', role);
-      const personName = dailyPersonFilterEl ? dailyPersonFilterEl.value.trim() : '';
-      if (personName) url.searchParams.set('person_name', personName);
-      if (dailySortEl && dailySortEl.value) url.searchParams.set('sort', dailySortEl.value);
-      if (dailySuspiciousOnlyEl && dailySuspiciousOnlyEl.checked) {
-        url.searchParams.set('suspicious', '1');
-      }
+      appendDailyReportFilters(url);
       dailyPreviewFrameEl.src = url.toString();
       updateDailyRangeLabels();
     }
@@ -2005,12 +2367,13 @@ $isMasterAdmin = ($_SESSION['admin_role'] ?? 'admin') === 'master';
       if (!roleChartEl || !window.Chart) {
         return;
       }
-      const roleOrder = ['student', 'faculty', 'staff', 'visitor', 'unknown'];
+      const roleOrder = ['student', 'faculty', 'staff', 'visitor', 'event', 'unknown'];
       const roleLabels = {
         student: 'Students',
         faculty: 'Faculty',
         staff: 'Staff',
         visitor: 'Visitors',
+        event: 'Event Guests',
         unknown: 'Unregistered'
       };
       const roleColors = {
@@ -2018,6 +2381,7 @@ $isMasterAdmin = ($_SESSION['admin_role'] ?? 'admin') === 'master';
         faculty: chartColors.roleFaculty,
         staff: chartColors.roleStaff,
         visitor: chartColors.roleVisitor,
+        event: chartColors.roleEvent,
         unknown: chartColors.roleUnknown
       };
       const labels = [];
@@ -2153,24 +2517,57 @@ $isMasterAdmin = ($_SESSION['admin_role'] ?? 'admin') === 'master';
       if (!isMasterAdmin && !allowedTabs.has(tabId)) {
         return;
       }
-      tabContents.forEach(tab => tab.classList.remove('active'));
+      tabContents.forEach(tab => {
+        tab.classList.remove('active');
+        tab.style.display = 'none';
+      });
       tabButtons.forEach(btn => btn.classList.remove('active'));
       const activeTab = document.getElementById(tabId);
       if (activeTab) {
         activeTab.classList.add('active');
+        activeTab.style.display = 'block';
       }
       tabButtons.forEach(btn => {
         if (btn.dataset.tab === tabId) {
           btn.classList.add('active');
         }
       });
-      if (activeTab) {
-        activeTab.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }
+      window.scrollTo(0, 0);
+      document.documentElement.scrollTop = 0;
+      document.body.scrollTop = 0;
+      const mainEl = document.querySelector('.main');
+      if (mainEl) mainEl.scrollTop = 0;
+      requestAnimationFrame(() => {
+        window.scrollTo(0, 0);
+        document.documentElement.scrollTop = 0;
+        document.body.scrollTop = 0;
+      });
       if (tabId === 'reportsTab') {
         loadCharts();
         loadStorageStats();
       }
+    }
+
+    if (dashboardRefreshBtnEl) {
+      dashboardRefreshBtnEl.addEventListener('click', () => {
+        dashboardRefreshBtnEl.classList.add('is-refreshing');
+        loadScans().finally(() => {
+          window.setTimeout(() => dashboardRefreshBtnEl.classList.remove('is-refreshing'), 450);
+        });
+      });
+    }
+
+    if (viewAllLogsBtnEl) {
+      viewAllLogsBtnEl.addEventListener('click', () => setActiveTab('dailyLogsTab'));
+    }
+
+    if (statsCollapseToggleEl && dashboardStatsEl) {
+      statsCollapseToggleEl.addEventListener('click', (event) => {
+        event.stopPropagation();
+        const expanded = dashboardStatsEl.classList.toggle('is-expanded');
+        statsCollapseToggleEl.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+        statsCollapseToggleEl.querySelector('.stats-collapse-icon').textContent = expanded ? '−' : '+';
+      });
     }
 
     function getAdminFilterValue() {
@@ -2269,14 +2666,20 @@ $isMasterAdmin = ($_SESSION['admin_role'] ?? 'admin') === 'master';
       viewDepartmentEl.value = user.department || '';
       viewPurposeEl.value = user.purpose || '';
       viewValidUntilEl.value = user.valid_until || '';
+      viewEventNameEl.value = user.event_name || '';
+      viewEventTypeEl.value = user.event_type || '';
+      viewValidFromEl.value = user.valid_from || '';
+      viewEventValidUntilEl.value = user.event_valid_until || user.valid_until || '';
       viewPhoneEl.value = user.phone || '';
       viewEmailEl.value = user.email || '';
       viewRoleEl.value = user.role || '';
       viewPhotoEl.src = getProfilePhotoSrc(user.photo);
-      editRegisteredEl.disabled = !isMasterAdmin && user.role !== 'visitor';
-      editRegisteredEl.textContent = editRegisteredEl.disabled
-        ? 'Only visitor cards can be edited'
-        : 'Edit Details';
+      if (editRegisteredEl) {
+        editRegisteredEl.disabled = !isMasterAdmin && !['visitor', 'event'].includes(user.role);
+        editRegisteredEl.textContent = editRegisteredEl.disabled
+          ? 'Only visitor or event cards can be edited'
+          : 'Edit Details';
+      }
       registerStatusEl.textContent = '';
     }
 
@@ -2304,8 +2707,8 @@ $isMasterAdmin = ($_SESSION['admin_role'] ?? 'admin') === 'master';
       if (!user) {
         return;
       }
-      if (!isMasterAdmin && user.role !== 'visitor') {
-        registerStatusEl.textContent = 'Regular admins can only edit visitor cards';
+      if (!isMasterAdmin && !['visitor', 'event'].includes(user.role)) {
+        registerStatusEl.textContent = 'Regular admins can only edit visitor or event cards';
         return;
       }
       scanPromptEl.classList.add('hidden');
@@ -2323,6 +2726,10 @@ $isMasterAdmin = ($_SESSION['admin_role'] ?? 'admin') === 'master';
       document.getElementById('regDepartment').value = user.department || '';
       document.getElementById('regPurpose').value = user.purpose || '';
       document.getElementById('regValidUntil').value = user.valid_until || '';
+      document.getElementById('regEventName').value = user.event_name || '';
+      document.getElementById('regEventType').value = user.event_type || '';
+      document.getElementById('regValidFrom').value = user.valid_from ? user.valid_from.replace(' ', 'T') : '';
+      document.getElementById('regEventValidUntil').value = (user.event_valid_until || user.valid_until || '').replace(' ', 'T');
       document.getElementById('regPhone').value = user.phone || '';
       document.getElementById('regEmail').value = user.email || '';
       document.getElementById('regRole').value = user.role || 'student';
@@ -2333,11 +2740,11 @@ $isMasterAdmin = ($_SESSION['admin_role'] ?? 'admin') === 'master';
     }
 
     function updateRoleFields(role) {
-      if (!isMasterAdmin && role !== 'visitor') {
+      if (!isMasterAdmin && !['visitor', 'event'].includes(role)) {
         role = 'visitor';
         document.getElementById('regRole').value = role;
       }
-      const roles = ['student', 'faculty', 'staff', 'visitor'];
+      const roles = ['student', 'faculty', 'staff', 'visitor', 'event'];
       roles.forEach(item => {
         document.querySelectorAll(`.role-${item}`).forEach(el => {
           el.classList.add('hidden');
@@ -2347,8 +2754,11 @@ $isMasterAdmin = ($_SESSION['admin_role'] ?? 'admin') === 'master';
         el.classList.remove('hidden');
       });
       regStudentIdEl.required = role === 'student';
+      document.getElementById('regSchoolYear').required = role === 'student';
+      document.getElementById('regSection').required = role === 'student';
       regFacultyIdEl.required = role === 'faculty';
       regStaffIdEl.required = role === 'staff';
+      document.getElementById('regEventName').required = role === 'event';
     }
 
     async function loadUserDetails(uid, showEdit = false) {
@@ -2516,6 +2926,7 @@ $isMasterAdmin = ($_SESSION['admin_role'] ?? 'admin') === 'master';
 
     function hideIdCard() {
       idCardRequestToken += 1;
+      closeIdCardInspect();
       if (idCardDisplayEl) {
         idCardDisplayEl.classList.add('hidden');
         idCardDisplayEl.querySelector('.id-card').classList.remove('highlight');
@@ -2546,6 +2957,9 @@ $isMasterAdmin = ($_SESSION['admin_role'] ?? 'admin') === 'master';
            idCardNameEl.textContent = (user.name || 'Unknown').toUpperCase();
           if (idCardDepartmentEl) {
             idCardDepartmentEl.textContent = user.department || (user.role === 'student' ? user.course || '' : '');
+          }
+          if (idCardSectionEl) {
+            idCardSectionEl.textContent = user.role === 'student' ? (user.section || '') : '';
           }
 
           idCardRoleEl.textContent = (user.role || '').charAt(0).toUpperCase() + (user.role || '').slice(1);
@@ -2598,6 +3012,41 @@ $isMasterAdmin = ($_SESSION['admin_role'] ?? 'admin') === 'master';
       userProfileModalEl.classList.add('hidden');
     }
 
+    function closeProfileAccessDialog() {
+      if (!profileAccessDialogEl) {
+        return;
+      }
+      profileAccessDialogEl.classList.add('hidden');
+    }
+
+    function requestProfileAccess(uid) {
+      if (!uid) {
+        return;
+      }
+      if (isMasterAdmin) {
+        const profileSearchInputEl = document.getElementById('dailyLogSearchInput');
+        if (profileSearchInputEl) {
+          profileSearchInputEl.value = uid;
+        }
+        setActiveTab('personalActivityTab');
+        openUserProfile(uid);
+        return;
+      }
+      if (profileAccessDialogEl) {
+        profileAccessDialogEl.classList.remove('hidden');
+      }
+    }
+
+    async function fetchWithTimeout(url, options = {}, timeoutMs = 10000) {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        return await fetch(url, { ...options, signal: controller.signal });
+      } finally {
+        clearTimeout(timeoutId);
+      }
+    }
+
     function getProfilePhotoSrc(photo) {
       if (!photo || !/^[A-Za-z0-9_\-\.]+\.(jpg|jpeg|png|gif|webp)$/i.test(photo)) {
         return '../image/nophoto_s.png';
@@ -2628,6 +3077,9 @@ $isMasterAdmin = ($_SESSION['admin_role'] ?? 'admin') === 'master';
         details.push(['Department', user.department]);
       } else if (role === 'visitor') {
         details.push(['Purpose', user.purpose]);
+        details.push(['Valid Until', user.valid_until]);
+      } else if (role === 'event') {
+        details.push(['Event', user.purpose || user.event_name]);
         details.push(['Valid Until', user.valid_until]);
       }
       details.push(['Phone', user.phone]);
@@ -2753,7 +3205,7 @@ $isMasterAdmin = ($_SESSION['admin_role'] ?? 'admin') === 'master';
       profileLoadingEl.classList.remove('hidden');
       profileLoadingEl.textContent = 'Loading profile...';
       try {
-        const userRes = await fetch(`../api/users/get_user.php?uid=${encodeURIComponent(uid)}`);
+        const userRes = await fetchWithTimeout(`../api/users/get_user.php?uid=${encodeURIComponent(uid)}`);
         if (requestToken !== profileRequestToken) {
           return;
         }
@@ -2769,6 +3221,11 @@ $isMasterAdmin = ($_SESSION['admin_role'] ?? 'admin') === 'master';
         }
 
         const user = userData.data;
+        const profileSearchInputEl = document.getElementById('dailyLogSearchInput');
+        if (profileSearchInputEl) {
+          profileSearchInputEl.value = user.name || user.uid || uid;
+          profileSearchInputEl.setAttribute('aria-label', `Selected profile: ${user.name || user.uid || uid}`);
+        }
         let historyRows = [];
         let historyError = false;
         try {
@@ -2781,7 +3238,7 @@ $isMasterAdmin = ($_SESSION['admin_role'] ?? 'admin') === 'master';
           if (profileHistoryToEl && profileHistoryToEl.value) {
             historyUrl.searchParams.set('to', profileHistoryToEl.value);
           }
-          const historyRes = await fetch(historyUrl.toString());
+          const historyRes = await fetchWithTimeout(historyUrl.toString());
           if (historyRes.ok) {
             const historyData = await historyRes.json();
             if (historyData.ok && Array.isArray(historyData.data)) {
@@ -2801,7 +3258,7 @@ $isMasterAdmin = ($_SESSION['admin_role'] ?? 'admin') === 'master';
         }
         const role = String(user.role || 'unknown').toLowerCase();
         const roleLabel = role.charAt(0).toUpperCase() + role.slice(1);
-        const roleClass = ['student', 'faculty', 'staff', 'visitor', 'admin'].includes(role) ? role : 'unknown';
+        const roleClass = ['student', 'faculty', 'staff', 'visitor', 'event', 'admin'].includes(role) ? role : 'unknown';
         const identifier = role === 'admin'
           ? `Admin UID: ${user.uid || '-'}`
           : role === 'student' && user.student_id
@@ -2810,8 +3267,8 @@ $isMasterAdmin = ($_SESSION['admin_role'] ?? 'admin') === 'master';
             ? `Faculty ID: ${user.faculty_id}`
             : role === 'staff' && user.staff_id
               ? `Staff ID: ${user.staff_id}`
-              : role === 'visitor' && user.purpose
-                ? user.purpose
+              : (role === 'visitor' || role === 'event') && (user.purpose || user.event_name)
+                ? (user.purpose || user.event_name)
                 : `UID: ${user.uid || '-'}`;
 
         profilePhotoEl.src = getProfilePhotoSrc(user.photo);
@@ -2828,7 +3285,9 @@ $isMasterAdmin = ($_SESSION['admin_role'] ?? 'admin') === 'master';
         if (requestToken !== profileRequestToken) {
           return;
         }
-        profileLoadingEl.textContent = 'Unable to load profile';
+        profileLoadingEl.textContent = err.name === 'AbortError'
+          ? 'Profile request timed out. Please try again.'
+          : 'Unable to load profile';
         profileContentEl.classList.add('hidden');
         console.error('Failed to load user profile:', err);
       }
@@ -2952,7 +3411,9 @@ $isMasterAdmin = ($_SESSION['admin_role'] ?? 'admin') === 'master';
         }
 
         rowsEl.innerHTML = newHtml;
-        statusEl.textContent = `Last update: ${new Date().toLocaleTimeString()}`;
+        const updatedAt = new Date().toLocaleTimeString();
+        statusEl.textContent = `Last update: ${updatedAt}`;
+        if (dashboardLastUpdateEl) dashboardLastUpdateEl.textContent = updatedAt;
 
         // highlight the newest scan row with a glow animation
         if (newestScan) {
@@ -2978,6 +3439,16 @@ $isMasterAdmin = ($_SESSION['admin_role'] ?? 'admin') === 'master';
         }
       } catch (err) {
         statusEl.textContent = 'Network error';
+        console.error('Failed to load dashboard scans:', err);
+      } finally {
+        if (!dashboardInitialLoadComplete) {
+          dashboardInitialLoadComplete = true;
+          document.body.classList.remove('app-loading');
+          if (liveDashboardEl) {
+            liveDashboardEl.classList.remove('dashboard-loading');
+            liveDashboardEl.setAttribute('aria-busy', 'false');
+          }
+        }
       }
     }
     async function loadAdmins() {
@@ -3147,7 +3618,7 @@ $isMasterAdmin = ($_SESSION['admin_role'] ?? 'admin') === 'master';
       rowsEl.addEventListener('click', (event) => {
         const profileButton = event.target.closest('[data-profile-uid]');
         if (profileButton) {
-          openUserProfile(profileButton.dataset.profileUid);
+          requestProfileAccess(profileButton.dataset.profileUid);
           return;
         }
         const registerButton = event.target.closest('[data-register-uid]');
@@ -3159,6 +3630,14 @@ $isMasterAdmin = ($_SESSION['admin_role'] ?? 'admin') === 'master';
 
     document.querySelectorAll('[data-close-profile]').forEach(el => {
       el.addEventListener('click', closeUserProfile);
+    });
+    document.querySelectorAll('[data-close-profile-access]').forEach(el => {
+      el.addEventListener('click', closeProfileAccessDialog);
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') {
+        closeProfileAccessDialog();
+      }
     });
     if (profileHistoryApplyBtnEl) {
       profileHistoryApplyBtnEl.addEventListener('click', () => {
@@ -3244,7 +3723,7 @@ $isMasterAdmin = ($_SESSION['admin_role'] ?? 'admin') === 'master';
     }
 
     document.getElementById('regRole').addEventListener('change', (event) => {
-      if (!isMasterAdmin && event.target.value !== 'visitor') {
+      if (!isMasterAdmin && !['visitor', 'event'].includes(event.target.value)) {
         event.target.value = 'visitor';
       }
       updateRoleFields(event.target.value);
@@ -3400,22 +3879,55 @@ $isMasterAdmin = ($_SESSION['admin_role'] ?? 'admin') === 'master';
     if (dailyReportFromEl && dailyReportToEl) {
       dailyReportFromEl.value = formatLocalDateInput(new Date());
       dailyReportToEl.value = formatLocalDateInput(new Date());
-      dailyReportFromEl.addEventListener('change', refreshDailyPreview);
-      dailyReportToEl.addEventListener('change', refreshDailyPreview);
     }
     if (dailyThisWeekBtnEl) {
       dailyThisWeekBtnEl.addEventListener('click', setThisWeekRange);
     }
-    if (dailyAdminFilterEl) {
-      dailyAdminFilterEl.addEventListener('change', refreshDailyPreview);
+    if (dailyTodayBtnEl) {
+      dailyTodayBtnEl.addEventListener('click', setTodayRange);
     }
-    [dailyDepartmentFilterEl, dailyRoleFilterEl, dailyPersonFilterEl, dailySortEl].forEach(element => {
+    [dailyUseDateRangeEl, dailyUseFiltersEl, dailyUseSortEl].forEach(element => {
       if (!element) return;
-      element.addEventListener('input', refreshDailyPreview);
-      element.addEventListener('change', refreshDailyPreview);
+      element.addEventListener('change', () => {
+        updateDailyReportSections();
+        refreshDailyPreview();
+      });
     });
+    if (dailyAdminFilterEl) {
+      dailyAdminFilterEl.addEventListener('change', () => {
+        activateDailySection(dailyUseFiltersEl);
+        refreshDailyPreview();
+      });
+    }
+    if (dailyRoleFilterEl) {
+      dailyRoleFilterEl.addEventListener('change', () => {
+        updateStudentReportFilters();
+        activateDailySection(dailyUseFiltersEl);
+        refreshDailyPreview();
+      });
+    }
+    [dailyDepartmentFilterEl, dailyPersonFilterEl, dailySectionFilterEl, dailySchoolYearFilterEl].forEach(element => {
+      if (!element) return;
+      element.addEventListener('input', () => {
+        activateDailySection(dailyUseFiltersEl);
+        refreshDailyPreview();
+      });
+      element.addEventListener('change', () => {
+        activateDailySection(dailyUseFiltersEl);
+        refreshDailyPreview();
+      });
+    });
+    if (dailySortEl) {
+      dailySortEl.addEventListener('change', () => {
+        activateDailySection(dailyUseSortEl);
+        refreshDailyPreview();
+      });
+    }
     if (dailySuspiciousOnlyEl) {
-      dailySuspiciousOnlyEl.addEventListener('change', refreshDailyPreview);
+      dailySuspiciousOnlyEl.addEventListener('change', () => {
+        activateDailySection(dailyUseSortEl);
+        refreshDailyPreview();
+      });
     }
     if (adminFilterEl) {
       adminFilterEl.addEventListener('change', () => {
@@ -3446,6 +3958,20 @@ $isMasterAdmin = ($_SESSION['admin_role'] ?? 'admin') === 'master';
     if (dailyXlsBtn) {
       dailyXlsBtn.addEventListener('click', () => openDailyReport('xls'));
     }
+    if (dailyReportFromEl) {
+      dailyReportFromEl.addEventListener('change', () => {
+        activateDailySection(dailyUseDateRangeEl);
+        refreshDailyPreview();
+      });
+    }
+    if (dailyReportToEl) {
+      dailyReportToEl.addEventListener('change', () => {
+        activateDailySection(dailyUseDateRangeEl);
+        refreshDailyPreview();
+      });
+    }
+    updateStudentReportFilters();
+    updateDailyReportSections();
     refreshDailyPreview();
 
     const dailyLogSearchInputEl = document.getElementById('dailyLogSearchInput');
@@ -3464,7 +3990,7 @@ $isMasterAdmin = ($_SESSION['admin_role'] ?? 'admin') === 'master';
     }
 
     function getRoleLabel(role) {
-      const labels = { student: 'Student', faculty: 'Faculty', staff: 'Staff', visitor: 'Visitor', admin: 'Admin' };
+      const labels = { student: 'Student', faculty: 'Faculty', staff: 'Staff', visitor: 'Visitor', event: 'Event Guest', admin: 'Admin' };
       return labels[role] || role || '-';
     }
 
@@ -3527,6 +4053,9 @@ $isMasterAdmin = ($_SESSION['admin_role'] ?? 'admin') === 'master';
           } else if (user.role === 'visitor') {
             if (user.purpose) metaText = `Purpose: ${user.purpose}`;
             if (user.email) metaText += (metaText ? ' | ' : '') + user.email;
+          } else if (user.role === 'event') {
+            if (user.purpose) metaText = `Event: ${user.purpose}`;
+            if (user.valid_until) metaText += (metaText ? ' | ' : '') + `Until: ${user.valid_until}`;
           }
           if (!metaText && user.email) metaText = user.email;
           if (!metaText && user.phone) metaText = user.phone;
@@ -3641,6 +4170,9 @@ $isMasterAdmin = ($_SESSION['admin_role'] ?? 'admin') === 'master';
         } else if (role === 'visitor') {
           if (user.purpose) extraHtml += `<span class="detail-item"><strong>Purpose:</strong> ${escapeHtml(user.purpose)}</span>`;
           if (user.valid_until) extraHtml += `<span class="detail-item"><strong>Valid Until:</strong> ${escapeHtml(user.valid_until)}</span>`;
+        } else if (role === 'event') {
+          if (user.purpose || user.event_name) extraHtml += `<span class="detail-item"><strong>Event:</strong> ${escapeHtml(user.purpose || user.event_name)}</span>`;
+          if (user.valid_until) extraHtml += `<span class="detail-item"><strong>Access Until:</strong> ${escapeHtml(user.valid_until)}</span>`;
         }
         if (user.email) extraHtml += `<span class="detail-item"><strong>Email:</strong> ${escapeHtml(user.email)}</span>`;
         if (user.phone) extraHtml += `<span class="detail-item"><strong>Phone:</strong> ${escapeHtml(user.phone)}</span>`;
@@ -3693,23 +4225,6 @@ $isMasterAdmin = ($_SESSION['admin_role'] ?? 'admin') === 'master';
 
     // Scan log panel references
     const scanLogPanel = document.getElementById('scanLogPanel');
-
-    const sidebar = document.querySelector('.sidebar');
-    if (sidebar && scanLogPanel) {
-      const updatePanelPosition = () => {
-        const isHovered = sidebar.matches(':hover') || document.activeElement && sidebar.contains(document.activeElement);
-        if (isHovered) {
-          document.body.classList.add('sidebar-hovered');
-        } else {
-          document.body.classList.remove('sidebar-hovered');
-        }
-      };
-      sidebar.addEventListener('mouseenter', updatePanelPosition);
-      sidebar.addEventListener('mouseleave', updatePanelPosition);
-      sidebar.addEventListener('focusin', updatePanelPosition);
-      sidebar.addEventListener('focusout', updatePanelPosition);
-      updatePanelPosition();
-    }
 
     const notificationButtonEl = document.getElementById('notificationButton');
     const notificationPanelEl = document.getElementById('notificationPanel');

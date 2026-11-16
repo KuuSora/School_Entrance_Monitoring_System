@@ -129,9 +129,14 @@ $stmt = $mysqli->prepare(
     SELECT name, phone, 'staff' AS role FROM staff WHERE REPLACE(UPPER(uid), ':', '') = ?
      UNION ALL
     SELECT name, phone, 'visitor' AS role FROM visitors WHERE REPLACE(UPPER(uid), ':', '') = ?
+     UNION ALL
+    SELECT name, phone, 'event' AS role FROM event_visitors
+    WHERE REPLACE(UPPER(uid), ':', '') = ?
+      AND (valid_from IS NULL OR valid_from <= NOW())
+      AND (valid_until IS NULL OR valid_until >= NOW())
      LIMIT 1"
 );
-$stmt->bind_param('sssss', $uid_norm, $uid_norm, $uid_norm, $uid_norm, $uid_norm);
+$stmt->bind_param('ssssss', $uid_norm, $uid_norm, $uid_norm, $uid_norm, $uid_norm, $uid_norm);
 $stmt->execute();
 $res = $stmt->get_result();
 $user = $res->fetch_assoc();

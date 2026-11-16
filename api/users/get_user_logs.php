@@ -30,6 +30,8 @@ $stmt = $mysqli->prepare(
              SELECT uid, name, 'staff' AS role FROM staff
              UNION ALL
              SELECT uid, name, 'visitor' AS role FROM visitors
+             UNION ALL
+             SELECT uid, name, 'event' AS role FROM event_visitors
          ) p ON REPLACE(UPPER(s.uid), ':', '') = REPLACE(UPPER(p.uid), ':', '')
          LEFT JOIN (
              SELECT s2.id AS cur_id

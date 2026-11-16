@@ -25,7 +25,12 @@ $baseSql = "SELECT uid, name, student_id, NULL AS faculty_id, NULL AS staff_id,
      SELECT uid, name, NULL, NULL, NULL,
          NULL, NULL, NULL, NULL,
         NULL AS email, NULL AS phone, purpose, valid_until, 'visitor' AS role, photo
-     FROM visitors";
+     FROM visitors
+     UNION ALL
+     SELECT uid, name, NULL, NULL, NULL,
+         NULL, NULL, NULL, NULL,
+        email, phone, event_name, valid_until, 'event' AS role, photo
+     FROM event_visitors";
 
 if ($admin_uid_filter) {
     $admin_uid_safe = $mysqli->real_escape_string($admin_uid_filter);

@@ -49,6 +49,8 @@ $stmt = $mysqli->prepare(
      SELECT uid FROM staff WHERE REPLACE(UPPER(uid), ':', '') = ?
      UNION ALL
      SELECT uid FROM visitors WHERE REPLACE(UPPER(uid), ':', '') = ?
+     UNION ALL
+     SELECT uid FROM event_visitors WHERE REPLACE(UPPER(uid), ':', '') = ?
      LIMIT 1"
 );
 if (!$stmt) {
@@ -56,7 +58,7 @@ if (!$stmt) {
     echo json_encode(['ok' => false, 'error' => 'Query preparation failed']);
     exit;
 }
-$stmt->bind_param('ssss', $uid_norm, $uid_norm, $uid_norm, $uid_norm);
+$stmt->bind_param('sssss', $uid_norm, $uid_norm, $uid_norm, $uid_norm, $uid_norm);
 $stmt->execute();
 $res = $stmt->get_result();
 $found = $res ? $res->fetch_assoc() : null;

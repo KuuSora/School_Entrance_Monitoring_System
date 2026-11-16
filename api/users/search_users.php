@@ -30,7 +30,7 @@ $searchSafe = $mysqli->real_escape_string($query);
 $roleSafe = $roleFilter !== '' ? $mysqli->real_escape_string($roleFilter) : '';
 
 $roleCondition = '';
-if (in_array($roleFilter, ['student', 'faculty', 'staff', 'visitor', 'admin'], true)) {
+if (in_array($roleFilter, ['student', 'faculty', 'staff', 'visitor', 'event', 'admin'], true)) {
     $roleCondition = "AND p.role = '{$roleSafe}'";
 }
 
@@ -69,6 +69,9 @@ $unionSql = "(
     UNION ALL
     SELECT uid, name, purpose AS identifier, NULL AS course, NULL AS school_year, NULL AS section, NULL AS department, {$visitorEmail}, {$visitorPhone}, purpose, valid_until, 'visitor' AS role, {$visitorPhoto}
     FROM visitors
+    UNION ALL
+    SELECT uid, name, event_name AS identifier, NULL AS course, NULL AS school_year, NULL AS section, NULL AS department, email, phone, event_name, valid_until, 'event' AS role, photo
+    FROM event_visitors
     UNION ALL
     SELECT uid, name, NULL AS identifier, NULL AS course, NULL AS school_year, NULL AS section, NULL AS department, NULL AS email, NULL AS phone, NULL AS purpose, NULL AS valid_until, 'admin' AS role, NULL AS photo
     FROM admins

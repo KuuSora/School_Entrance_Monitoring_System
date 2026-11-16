@@ -44,6 +44,19 @@ CREATE TABLE IF NOT EXISTS visitors (
   photo VARCHAR(255) NULL
 );
 
+CREATE TABLE IF NOT EXISTS event_visitors (
+  uid VARCHAR(64) PRIMARY KEY,
+  name VARCHAR(128) NOT NULL,
+  event_name VARCHAR(128) NOT NULL,
+  event_type VARCHAR(64) NULL,
+  valid_from DATETIME NULL,
+  valid_until DATETIME NULL,
+  email VARCHAR(255) NULL,
+  phone VARCHAR(32) NULL,
+  notes VARCHAR(255) NULL,
+  photo VARCHAR(255) NULL
+);
+
 CREATE TABLE IF NOT EXISTS admins (
   uid VARCHAR(64) PRIMARY KEY,
   name VARCHAR(128) NOT NULL,

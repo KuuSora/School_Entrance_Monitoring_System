@@ -22,7 +22,8 @@ if (count($whereParts) > 0) {
 $roleUnionSql = "(SELECT uid, 'student' AS role FROM students
     UNION ALL SELECT uid, 'faculty' AS role FROM faculty
     UNION ALL SELECT uid, 'staff' AS role FROM staff
-    UNION ALL SELECT uid, 'visitor' AS role FROM visitors)";
+    UNION ALL SELECT uid, 'visitor' AS role FROM visitors
+    UNION ALL SELECT uid, 'event' AS role FROM event_visitors)";
 
 $bucketExpr = $mode === 'hour'
     ? "DATE_FORMAT(s.created_at, '%Y-%m-%d %H:00')"

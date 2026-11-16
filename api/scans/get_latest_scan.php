@@ -14,6 +14,7 @@ $result = $mysqli->query(
          UNION ALL SELECT uid, name FROM faculty
          UNION ALL SELECT uid, name FROM staff
          UNION ALL SELECT uid, name FROM visitors
+         UNION ALL SELECT uid, name FROM event_visitors
          UNION ALL SELECT uid, name FROM admins
      ) p ON REPLACE(UPPER(s.uid), ':', '') = REPLACE(UPPER(p.uid), ':', '')
      ORDER BY s.id DESC

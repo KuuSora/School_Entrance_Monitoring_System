@@ -73,6 +73,8 @@ $result = $mysqli->query(
           UNION ALL
           SELECT uid, name, "visitor" AS role, NULL AS department, NULL AS admin_role FROM visitors
           UNION ALL
+          SELECT uid, name, "event" AS role, NULL AS department, NULL AS admin_role FROM event_visitors
+          UNION ALL
           SELECT uid, name, "admin" AS role, NULL AS department, admin_role FROM admins
       ) p ON REPLACE(UPPER(s.uid), \':\', \'\') = REPLACE(UPPER(p.uid), \':\', \'\')
      LEFT JOIN admins a ON REPLACE(UPPER(s.admin_uid), \':\', \'\') = REPLACE(UPPER(a.uid), \':\', \'\')
@@ -218,6 +220,7 @@ $stats['alerts']['unregistered_cards'] = fetchCount(
              UNION ALL SELECT uid FROM faculty
              UNION ALL SELECT uid FROM staff
              UNION ALL SELECT uid FROM visitors
+             UNION ALL SELECT uid FROM event_visitors
          ) p ON s.uid = p.uid
          WHERE p.uid IS NULL"
 );
@@ -243,6 +246,7 @@ $insideRes = $mysqli->query(
         UNION ALL SELECT uid, 'faculty' AS role FROM faculty
         UNION ALL SELECT uid, 'staff' AS role FROM staff
         UNION ALL SELECT uid, 'visitor' AS role FROM visitors
+        UNION ALL SELECT uid, 'event' AS role FROM event_visitors
     ) p ON s.uid = p.uid"
 );
 if ($insideRes) {
