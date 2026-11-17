@@ -13,233 +13,6 @@ $isMasterAdmin = ($_SESSION['admin_role'] ?? 'admin') === 'master';
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>School Entrance Monitoring System</title>
   <link rel="stylesheet" href="style.css?v=6">
-  <style>
-    :root {
-      --bg-color: #f8fbff;
-      --bg-gradient: linear-gradient(135deg, #f8fbff 0%, #1d4ed8 100%));
-      --card-bg: #ffffff;
-      --text-color: #0f172a;
-      --muted-color: #64748b;
-      --border-color: #cbd5e1;
-      --accent-color: #1d4ed8;
-      --accent-color-light: #dbeafe;
-      --shadow-color: rgba(56, 189, 248, 0.35);
-      --danger-color: #dc2626;
-      --danger-bg: #fef2f2;
-      --sidebar-bg: #e0f2fe;
-      --sidebar-accent: #1d4ed8;
-      --sidebar-ink: #0f172a;
-      --sidebar-hover: rgba(29, 78, 216, 0.08);
-      --sidebar-active-bg: #dbeafe;
-      --sidebar-icon-bg: #eff6ff;
-      --yellow-accent: #f59e0b;
-    }
-
-    .dark-mode {
-      --bg-color: #242547;
-      --bg-gradient: #242547;
-      --card-bg: #2c2d57;
-      --text-color: #f2f2fb;
-      --muted-color: #b495a4;
-      --border-color: #3b3d77;
-      --accent-color: #882eca;
-      --accent-color-light: rgba(136, 46, 202, 0.16);
-      --shadow-color: rgba(0, 0, 0, 0.34);
-      --danger-color: #ff8fa0;
-      --danger-bg: rgba(255, 143, 160, 0.14);
-      --sidebar-bg: #242547;
-      --sidebar-accent: #61d29a;
-      --sidebar-ink: #f2f2fb;
-      --sidebar-hover: rgba(136, 46, 202, 0.12);
-      --sidebar-active-bg: rgba(97, 210, 154, 0.18);
-      --sidebar-icon-bg: #36136e;
-    }
-
-    body {
-      background: var(--bg-gradient);
-      background-color: var(--bg-color);
-      color: var(--text-color);
-      transition: background-color 0.3s, color 0.3s;
-    }
-
-    .topbar {
-      background: linear-gradient(132deg, #dbfef3 0%,#1d4ed8 100%);
-      border-bottom: 1px solid var(--border-color);
-      box-shadow: 0 2px 8px var(--shadow-color);
-    }
-
-    .sidebar {
-      background-color: var(--sidebar-bg);
-      border-right: 1px solid var(--border-color);
-    }
-
-    .sidebar .tab-btn {
-      color: var(--sidebar-ink);
-      opacity: 0.92;
-    }
-
-    .sidebar .tab-btn:hover {
-      background: var(--sidebar-hover);
-      opacity: 1;
-    }
-
-    .sidebar .tab-btn.active {
-      background: var(--sidebar-active-bg);
-      color: var(--sidebar-accent);
-      opacity: 1;
-      border-right: none;
-      box-shadow: inset 3px 0 0 var(--sidebar-accent);
-    }
-
-    .sidebar .tab-icon {
-      background: var(--sidebar-icon-bg);
-      color: var(--sidebar-accent);
-      border: 1.5px solid transparent;
-    }
-
-    .sidebar .tab-btn:hover .tab-icon {
-      background: var(--sidebar-active-bg);
-      color: var(--sidebar-accent);
-      border-color: var(--sidebar-accent);
-    }
-
-    .sidebar .tab-btn.active .tab-icon {
-      background: var(--sidebar-accent);
-      color: #ffffff;
-      border-color: transparent;
-    }
-
-    .sidebar .tab-icon svg path {
-      fill: currentColor;
-    }
-
-    .sidebar .tab-btn:hover .tab-icon svg path {
-      fill: var(--sidebar-accent);
-    }
-
-    .sidebar .tab-btn.active .tab-icon svg path {
-      fill: #ffffff;
-    }
-
-    .sidebar .brand-dot {
-      background: var(--sidebar-accent);
-      color: #ffffff;
-    }
-
-    .sidebar .nav-brand {
-      background: #f8fbfc;
-    }
-
-    .card, .panel-fixed {
-      background-color: var(--card-bg);
-      border: 1px solid var(--border-color);
-      border-radius: 12px;
-      box-shadow: 0 4px 12px var(--shadow-color);
-      transition: transform 0.2s ease, box-shadow 0.2s ease;
-    }
-
-    .card:hover {
-      transform: translateY(-3px);
-      box-shadow: 0 12px 24px rgba(56, 189, 248, 0.4);
-    }
-
-    .card .value {
-      color: var(--sidebar-accent);
-      font-size: 2.5rem;
-      font-weight: 700;
-    }
-
-    .alert-card .value {
-      color: var(--danger-color);
-    }
-
-    .btn {
-      border-radius: 8px;
-    }
-
-    .panel-fixed {
-      box-shadow: none;
-    }
-
-    .theme-switcher {
-      cursor: pointer;
-      padding: 8px;
-      border-radius: 50%;
-      display: grid;
-      place-items: center;
-      transition: background-color 0.2s;
-    }
-    .theme-switcher:hover {
-      background-color: var(--accent-color-light);
-    }
-
-    .id-card-display {
-      position: fixed;
-      top: 80px;
-      left: 50%;
-      transform: translateX(-50%);
-      z-index: 1000;
-      perspective: 1000px;
-      transition: opacity 0.5s ease, transform 0.5s ease;
-      opacity: 0;
-      transform: translateX(-50%) translateY(-20px) rotateX(-10deg);
-    }
-    .id-card-display.visible {
-      opacity: 1;
-      transform: translateX(-50%) translateY(0) rotateX(0deg);
-    }
-    .id-card {
-      width: min(100%, 720px);
-      aspect-ratio: 2100 / 1236;
-      min-height: 0;
-      background: transparent;
-      border-radius: 20px;
-      box-shadow: 0 10px 30px rgba(56, 189, 248, 0.35);
-      overflow: hidden;
-      border: 1px solid #e0e0e0;
-      font-family: "IBM Plex Sans", sans-serif;
-    }
-    .id-card-header {
-      background-image: url('../image/idcapsu.png');
-      background-size: cover;
-      background-position: center;
-      height: 60px;
-      color: transparent;
-    }
-    .id-card-body {
-      padding: 20px;
-      text-align: center;
-    }
-    .id-card-photo {
-      width: 100px;
-      height: 100px;
-      border-radius: 50%;
-      margin: 0 auto 25px auto;
-      overflow: hidden;
-      border: 4px solid #eef6ff;
-    }
-    .id-card-photo img { width: 100%; height: 100%; object-fit: cover; }
-    .id-card-name {
-      font-size: clamp(12px, 2.4vw, 39px);
-      line-height: 1.05;
-      font-weight: 700;
-      color: #000000;
-      text-transform: uppercase;
-      margin-bottom: 4px;
-    }
-    .id-card-info { font-size: 14px; color: #555; margin-bottom: 2px; }
-  </style>
-  <style>
-    /* Dashboard Preview Layout */
-    :root {
-      --space-xs: 6px;
-      --space-sm: 12px;
-      --space-md: 18px;
-      --space-lg: 24px;
-      --space-xl: 32px;
-      --topbar-height: 64px;
-    }
-  </style>
 </head>
 <body>
   <header class="topbar">
@@ -339,94 +112,114 @@ $isMasterAdmin = ($_SESSION['admin_role'] ?? 'admin') === 'master';
       <!-- Visual ID Card Display -->
       <div id="dashboardTab" class="tab-content active">
         <section class="sectionlivedashboard">
-          <div class="preview-layout">
-            <div class="top-row">
-              <aside class="panel-fixed" id="scanLogPanel">
-                <div class="panel-header">
-                  <div>
-                    <h2 class="panel-title"> LIVE S.E.M.S DASHBOARD</h2>
-                    <p class="panel-note">Permanent view for in/out scans</p>
-                  </div>
-                </div>
-                <div class="status" id="status">Loading...</div>
-                <div class="panel-table">
-                  <table>
-                    <thead>
-                      <tr>
-                        <th>User</th>
-                        <th>Dir</th>
-                        <th>Department</th>
-                        <th>Admin</th>
-                        <th>Time</th>
-                      </tr>
-                    </thead>
-                    <tbody id="rows"></tbody>
-                  </table>
-                </div>
-              </aside>
-              <div class="id-card-container">
+          <div class="live-dashboard-container">
+            <!-- Dashboard Header -->
+            <div class="dashboard-header">
+            <div class="dashboard-header-left">
+              <h1 class="dashboard-title">LIVE S.E.M.S DASHBOARD</h1>
+              <p class="dashboard-subtitle">Permanent view for IN/OUT scans</p>
+            </div>
+            <div class="dashboard-header-right">
+              <button type="button" id="statsToggleBtn" class="stats-toggle-btn" title="Show Dashboard Statistics" aria-label="Show Dashboard Statistics">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14m0 0l-6-6m6 6l6-6"/></svg>
+              </button>
+              <div class="status" id="status">Loading...</div>
+              <button type="button" class="dashboard-refresh-btn" id="dashboardRefreshBtn" title="Refresh live scans" aria-label="Refresh live scans">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.9-4M4 5v4h4M4 13a8 8 0 0 0 14.9 4M20 19v-4h-4"/></svg>
+              </button>
+            </div>
+          </div>
+
+          <!-- Two Column Layout -->
+          <div class="dashboard-grid">
+            <!-- Left Column: Recent Scans -->
+            <div class="scans-panel">
+              <div class="panel-header scans-header">
+                <h2 class="panel-title">RECENT SCANS</h2>
+              </div>
+            <div class="panel-table">
+                <table class="scans-table">
+                  <thead>
+                    <tr>
+                      <th>User</th>
+                      <th>Dir</th>
+                      <th>Department</th>
+                      <th>Admin</th>
+                      <th>Time</th>
+                    </tr>
+                  </thead>
+                  <tbody id="rows"></tbody>
+                </table>
+                <button type="button" class="btn secondary" id="viewAllLogsBtn">View All Logs <span aria-hidden="true">→</span></button>
+              </div>
+            </div>
+
+            <!-- Right Column: ID Preview -->
+            <div class="id-preview-panel">
+              <div class="panel-header id-preview-header">
+                <h2 class="panel-title">ID PREVIEW</h2>
+              </div>
+              <div class="id-preview-content">
                 <div id="idCardDisplay" class="id-card-display">
                   <div class="id-card">
                     <div class="id-card-base"></div>
-                    <div class="id-card-content">
-                      <div class="id-card-layout">
-                        <div class="id-card-photo-area">
-                          <img id="idCardPhoto" src="../image/nophoto_s.png" alt="User Photo">
-                        </div>
-                        <div class="id-card-info-area">
-                          <div id="idCardName" class="id-card-name">Sample Name</div>
-                          <div id="idCardDepartment" class="id-card-department"></div>
-                          <div id="idCardRole" class="id-card-role">Student</div>
-                        </div>
-                        <div class="id-card-id-area">
-                          <div id="idCardId" class="id-card-id">ID: 123456</div>
-                        </div>
-                      </div>
-                    </div>
+<div class="id-card-content">
+                <div class="id-card-photo">
+                  <img id="idCardPhoto" src="../image/nophoto_s.png" alt="Student Photo">
+                </div>
+                <div id="idCardName" class="id-card-name">CHERE MAY I. MENDOZA</div>
+                <div id="idCardDepartment" class="id-card-department">BS HOSPITALITY MANAGEMENT</div>
+                <div class="id-card-signature">
+                  <div class="id-card-signature-label"></div>
+                </div>
+                <div id="idCardId" class="id-card-id">ID NO.: 2024-220160</div>
+              </div>
                   </div>
                 </div>
                 <div id="idCardPlaceholder" class="id-card-placeholder hidden">Waiting for next scan...</div>
-              <div class="stats-column">
-                <div class="stats-cards">
-                  <div class="stat-item stat-today" data-tab="dailyLogsTab" role="button" tabindex="0">
-                    <span class="stat-label">Today Scans</span>
-                    <span class="stat-value" id="todayTotal">-</span>
-                    <span class="stat-meta" id="todayMeta">In: - | Out: -</span>
-                  </div>
-                  <div class="stat-item stat-inside" data-tab="dashboardTab" role="button" tabindex="0">
-                    <span class="stat-label">Inside Now</span>
-                    <span class="stat-value" id="insideTotal">-</span>
-                    <span class="stat-meta" id="insideMeta">Students: - | Faculty: -</span>
-                  </div>
-                  <div class="stat-item stat-item-alert stat-suspicious" data-tab="reportsTab" role="button" tabindex="0">
-                    <span class="stat-label">Suspicious</span>
-                    <span class="stat-value" id="suspiciousCount">-</span>
-                    <span class="stat-meta" id="suspiciousMeta">24h</span>
-                  </div>
-                  <div class="overview-card card-week" data-tab="reportsTab" role="button" tabindex="0">
-                    <h3>Week</h3>
-                    <div class="value" id="weekTotal">-</div>
-                    <div class="meta" id="weekMeta">Avg/day: -</div>
-                  </div>
-                  <div class="overview-card card-month" data-tab="reportsTab" role="button" tabindex="0">
-                    <h3>Month</h3>
-                    <div class="value" id="monthTotal">-</div>
-                    <div class="meta" id="monthMeta">Best day: -</div>
-                  </div>
-                  <?php if ($isMasterAdmin): ?>
-                  <div class="overview-card card-active" data-tab="personalActivityTab" role="button" tabindex="0">
-                    <h3>Active</h3>
-                    <div class="value" id="activeStudents">-</div>
-                    <div class="meta">7d</div>
-                  </div>
-                  <?php endif; ?>
-                </div>
               </div>
             </div>
-            </div>
           </div>
-        </section>
 
+          <!-- Statistics Cards (Collapsible) -->
+          <div class="stats-section" id="statsSection" data-collapsed="1">
+            <div class="stats-row">
+            <div class="stat-item stat-today" data-tab="dailyLogsTab" role="button" tabindex="0">
+              <span class="stat-label">Today's Scans</span>
+              <span class="stat-value" id="todayTotal">-</span>
+              <span class="stat-meta" id="todayMeta">In: - | Out: -</span>
+            </div>
+            <div class="stat-item stat-inside" data-tab="dashboardTab" role="button" tabindex="0">
+              <span class="stat-label">Inside Now</span>
+              <span class="stat-value" id="insideTotal">-</span>
+              <span class="stat-meta" id="insideMeta">Students: - | Faculty: -</span>
+            </div>
+            <div class="stat-item stat-item-alert stat-suspicious" data-tab="reportsTab" role="button" tabindex="0">
+              <span class="stat-label">Suspicious Records</span>
+              <span class="stat-value" id="suspiciousCount">-</span>
+              <span class="stat-meta" id="suspiciousMeta">Needs Review</span>
+            </div>
+            <div class="overview-card card-week" data-tab="reportsTab" role="button" tabindex="0">
+              <h3>Weekly Scans</h3>
+              <div class="value" id="weekTotal">-</div>
+              <div class="meta" id="weekMeta">Avg/day: -</div>
+            </div>
+            <div class="overview-card card-month" data-tab="reportsTab" role="button" tabindex="0">
+              <h3>Monthly Scans</h3>
+              <div class="value" id="monthTotal">-</div>
+              <div class="meta" id="monthMeta">Best day: -</div>
+            </div>
+            <?php if ($isMasterAdmin): ?>
+            <div class="overview-card card-active" data-tab="personalActivityTab" role="button" tabindex="0">
+              <h3>Active</h3>
+              <div class="value" id="activeStudents">-</div>
+              <div class="meta">7d</div>
+            </div>
+            <?php endif; ?>
+          </div>
+        </div>
+        </div>
+        </section>
       </div>
 
       <?php if ($isMasterAdmin): ?>
@@ -1296,7 +1089,8 @@ $isMasterAdmin = ($_SESSION['admin_role'] ?? 'admin') === 'master';
     const idCardPhotoEl = document.getElementById('idCardPhoto');
     if (idCardPhotoEl) {
       idCardPhotoEl.onerror = function() {
-        this.src = '../image/nophoto_s.png';
+        this.onerror = null;
+        this.src = '../image/nophoto_s.png?t=' + Date.now();
       };
     }
     const idCardNameEl = document.getElementById('idCardName');
@@ -2541,19 +2335,19 @@ $isMasterAdmin = ($_SESSION['admin_role'] ?? 'admin') === 'master';
         if (data.ok && data.data && normalizeScanUid(data.data.uid) === scannedUid) {
           const user = data.data;
           
+          // Clear cached src first to force re-fetch of new photo
+          idCardPhotoEl.src = '';
           idCardPhotoEl.src = getProfilePhotoSrc(user.photo);
           
-           idCardNameEl.textContent = (user.name || 'Unknown').toUpperCase();
+          idCardNameEl.textContent = (user.name || 'Unknown').toUpperCase();
           if (idCardDepartmentEl) {
             idCardDepartmentEl.textContent = user.department || (user.role === 'student' ? user.course || '' : '');
           }
 
-          idCardRoleEl.textContent = (user.role || '').charAt(0).toUpperCase() + (user.role || '').slice(1);
-
           let idString = '';
-          if (user.role === 'student') idString = `ID: ${user.student_id || 'N/A'}`;
-          else if (user.role === 'faculty') idString = `ID: ${user.faculty_id || 'N/A'}`;
-          else if (user.role === 'staff') idString = `ID: ${user.staff_id || 'N/A'}`;
+          if (user.role === 'student') idString = `ID NO.: ${user.student_id || 'N/A'}`;
+          else if (user.role === 'faculty') idString = `ID NO.: ${user.faculty_id || 'N/A'}`;
+          else if (user.role === 'staff') idString = `ID NO.: ${user.staff_id || 'N/A'}`;
           idCardIdEl.textContent = idString;
 
           idCardPlaceholderEl.classList.add('hidden');
@@ -2600,9 +2394,9 @@ $isMasterAdmin = ($_SESSION['admin_role'] ?? 'admin') === 'master';
 
     function getProfilePhotoSrc(photo) {
       if (!photo || !/^[A-Za-z0-9_\-\.]+\.(jpg|jpeg|png|gif|webp)$/i.test(photo)) {
-        return '../image/nophoto_s.png';
+        return '../image/nophoto_s.png?t=' + Date.now();
       }
-      return '../uploads/' + encodeURIComponent(photo);
+      return '../uploads/' + encodeURIComponent(photo) + '?t=' + Date.now();
     }
 
     function renderProfileDetails(user) {
@@ -4049,6 +3843,34 @@ $isMasterAdmin = ($_SESSION['admin_role'] ?? 'admin') === 'master';
     loadDeviceStatus();
     setInterval(loadDeviceStatus, 15000);
     restartPollingIntervals();
+
+    // Statistics cards collapsible toggle
+    (function() {
+      const toggleBtn = document.getElementById('statsToggleBtn');
+      const statsSection = document.getElementById('statsSection');
+      if (!toggleBtn || !statsSection) return;
+
+      const plusIcon = '<path d="M12 5v14m0 0l-6-6m6 6l6-6"/>';
+      const minusIcon = '<path d="M5 12h14"/>';
+
+      function setCollapsed(collapsed) {
+        statsSection.setAttribute('data-collapsed', collapsed ? '1' : '0');
+        toggleBtn.setAttribute('title', collapsed ? 'Show Dashboard Statistics' : 'Hide Dashboard Statistics');
+        toggleBtn.setAttribute('aria-label', collapsed ? 'Show Dashboard Statistics' : 'Hide Dashboard Statistics');
+        toggleBtn.innerHTML = collapsed ? '<svg viewBox="0 0 24 24" aria-hidden="true">' + plusIcon + '</svg>' : '<svg viewBox="0 0 24 24" aria-hidden="true">' + minusIcon + '</svg>';
+        localStorage.setItem('statsCollapsed', collapsed ? '1' : '0');
+      }
+
+      // Restore saved state
+      const saved = localStorage.getItem('statsCollapsed');
+      const isCollapsed = saved === null ? true : saved === '1';
+      setCollapsed(isCollapsed);
+
+      toggleBtn.addEventListener('click', function() {
+        const currentlyCollapsed = statsSection.getAttribute('data-collapsed') === '1';
+        setCollapsed(!currentlyCollapsed);
+      });
+    })();
   </script>
 </body>
 </html>

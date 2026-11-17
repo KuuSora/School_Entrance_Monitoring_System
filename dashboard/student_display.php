@@ -98,16 +98,16 @@ if (!isset($_SESSION['admin_uid'])) {
     }
 
     .id-card {
-      width: min(88vw, 980px);
-      aspect-ratio: 2100 / 1236;
+      width: min(88vw, 470px);
+      aspect-ratio: 2 / 3;
+      max-height: min(70vh, 650px);
       display: block;
       position: relative;
       overflow: hidden;
-      border: 4px solid rgba(114, 198, 232, .55);
-      border-radius: 20px;
-      background: #073b6c url('../image/idcapsu.png') center / cover no-repeat;
-      box-shadow: 0 30px 80px rgba(0, 0, 0, .4), 0 0 50px rgba(90, 169, 230, .25);
-      transition: border-color .3s ease;
+      border: none;
+      border-radius: 0;
+      background: transparent;
+      box-shadow: none;
       opacity: 0;
       transform: translateY(30px) scale(.88);
     }
@@ -130,95 +130,126 @@ if (!isset($_SESSION['admin_uid'])) {
       100% { opacity: 1; transform: translateY(0) scale(1); }
     }
 
-    .id-card-layout {
-      width: 100%;
-      height: 100%;
-      position: relative;
-    }
-
-    .photo-wrap {
+    .id-card-base {
       position: absolute;
-      top: 18.6%;
-      left: 67.5%;
-      width: 29.8%;
-      height: 65.8%;
-      overflow: hidden;
-      border: 0;
-      border-radius: 0;
-      background: transparent;
-      box-shadow: none;
-      z-index: 2;
-    }
-
-    .photo-wrap img {
+      inset: 0;
       width: 100%;
       height: 100%;
+      background-image: url('../image/idcardtem.png');
+      background-size: contain;
+      background-repeat: no-repeat;
+      background-position: center;
+      z-index: 0;
+    }
+
+    .id-card-content {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      padding: 0;
+      padding-bottom: 18%;
+      box-sizing: border-box;
+    }
+
+    .id-card-photo {
+      position: absolute;
+      left: 15%;
+      top: 22.7%;
+      width: 40%;
+      height: 35%;
+      background: #ffffff00;
+      border-radius: 4px;
+      overflow: hidden;
+      z-index: 1;
+      box-sizing: border-box;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .id-card-photo img {
       display: block;
-      object-fit: cover;
-    }
-
-    .card-info {
-      position: absolute;
-      top: 38%;
-      left: 0;
-      width: 67%;
+      width: 70%;
       height: 100%;
-      z-index: 2;
-      text-align: center;
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+      object-position: center;
     }
 
-    .card-name {
-      margin: 0;
-      color: #000000;
-      font-size: clamp(14px, 2.45vw, 36px);
-      line-height: 1.05;
-      overflow-wrap: anywhere;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      text-transform: uppercase;
-      text-shadow: 0 0 4px rgba(255,255,255,0.9);
-    }
-
-    .card-department {
+    .id-card-name {
       position: absolute;
-      top: 13%;
-      left: 0;
-      width: 100%;
-      color: #000000;
-      font-size: clamp(10px, 1.45vw, 19px);
-      font-weight: 600;
-      text-shadow: 0 0 3px rgba(255,255,255,.9);
-    }
-
-    .card-role {
-      position: absolute;
-      top: 35%;
-      left: 10%;
-      color: #ffffff;
-      font-size: clamp(10px, 1.4vw, 18px);
-      font-weight: 600;
-      text-transform: capitalize;
-      text-shadow: 0 1px 3px rgba(0,0,0,.7);
-    }
-
-    .card-id {
-      position: absolute;
-      top: 80.5%;
-      left: 67%;
-      right: 2%;
-      z-index: 2;
-      color: #ffffff;
-      font-size: clamp(9px, 1.35vw, 17px);
+      left: 5%;
+      top: 61%;
+      width: 90%;
+      height: 7%;
+      font-size: clamp(14px, 3vw, 20px);
       font-weight: 700;
+      color: #0f172a;
       text-align: center;
-      text-shadow: 0 1px 3px rgba(0,0,0,.7);
+      text-transform: uppercase;
+      margin: 0;
+      line-height: 1.2;
+      overflow-wrap: break-word;
+      word-wrap: break-word;
+      z-index: 1;
+    }
+
+    .id-card-department {
+      position: absolute;
+      left: 5%;
+      top: 68%;
+      width: 90%;
+      height: 5%;
+      font-size: clamp(11px, 2vw, 14px);
+      color: #0f172a;
+      text-align: center;
+      text-transform: uppercase;
+      margin: 0;
+      z-index: 1;
+    }
+
+    .id-card-signature {
+      position: absolute;
+      left: 15%;
+      top: 74%;
+      width: 70%;
+      height: 9%;
+      z-index: 1;
+    }
+
+    .id-card-signature-line {
+      width: 100%;
+      height: 1px;
+      background: #000000;
+      margin-bottom: 2px;
+    }
+
+    .id-card-signature-label {
+      font-size: clamp(10px, 1.5vw, 12px);
+      color: #000000;
+      text-align: center;
+      margin: 0;
+      z-index: 1;
+    }
+
+    .id-card-id {
+      position: absolute;
+      left: 5%;
+      top: 83%;
+      width: 90%;
+      height: 6%;
+      font-size: clamp(12px, 2.5vw, 16px);
+      font-weight: 700;
+      color: #000000;
+      text-align: center;
+      z-index: 1;
     }
 
     .card-presence {
       position: absolute;
-      left: 5%;
-      bottom: 14%;
+      top: 2%;
+      left: 385px;
       z-index: 3;
       min-width: 90px;
       padding: 8px 14px;
@@ -235,7 +266,7 @@ if (!isset($_SESSION['admin_uid'])) {
     .card-presence.is-out { background: #bd354b; }
 
     .placeholder {
-      width: min(88vw, 980px);
+      width: min(88vw, 470px);
       min-height: min(58vh, 570px);
       display: grid;
       place-items: center;
@@ -278,16 +309,17 @@ if (!isset($_SESSION['admin_uid'])) {
     </section>
 
     <section id="idCard" class="id-card hidden" aria-live="polite">
-      <div class="id-card-layout">
-        <div class="photo-wrap">
-          <img id="photo" src="../image/nophoto_s.png" alt="Student photo">
+      <div class="id-card-base"></div>
+      <div class="id-card-content">
+        <div class="id-card-photo">
+          <img id="photo" src="../image/nophoto_s.png" alt="Student Photo">
         </div>
-        <div class="card-info">
-          <h2 id="name" class="card-name">Student</h2>
-          <div id="department" class="card-department"></div>
-          <div id="role" class="card-role">Student</div>
+        <div id="name" class="id-card-name">CHERE MAY I. MENDOZA</div>
+        <div id="department" class="id-card-department">BS HOSPITALITY MANAGEMENT</div>
+        <div class="id-card-signature">
+          <div id="signatureLabel" class="id-card-signature-label"></div>
         </div>
-        <div id="identifier" class="card-identifier card-id"></div>
+        <div id="identifier" class="id-card-id">ID NO.: 2024-220160</div>
         <div id="presence" class="card-presence hidden" aria-live="polite"></div>
       </div>
     </section>
@@ -300,7 +332,6 @@ if (!isset($_SESSION['admin_uid'])) {
     const photoEl = document.getElementById('photo');
     const nameEl = document.getElementById('name');
     const departmentEl = document.getElementById('department');
-    const roleEl = document.getElementById('role');
     const identifierEl = document.getElementById('identifier');
     const presenceEl = document.getElementById('presence');
     let latestScanId = 0;
@@ -334,18 +365,17 @@ if (!isset($_SESSION['admin_uid'])) {
       if (normalizeUid(user.uid) !== normalizeUid(scan.uid)) return;
       const role = String(user.role || 'student');
       const identifier = role === 'student' && user.student_id
-        ? 'Student ID: ' + user.student_id
+        ? 'ID NO.: ' + user.student_id
         : role === 'faculty' && user.faculty_id
-          ? 'Faculty ID: ' + user.faculty_id
+          ? 'ID NO.: ' + user.faculty_id
           : role === 'staff' && user.staff_id
-            ? 'Staff ID: ' + user.staff_id
-            : 'UID: ' + (user.uid || '-');
+            ? 'ID NO.: ' + user.staff_id
+            : 'ID NO.: ' + (user.uid || '-');
 
       photoEl.src = photoSrc(user.photo);
       photoEl.onerror = () => { photoEl.onerror = null; photoEl.src = '../image/nophoto_s.png'; };
       nameEl.textContent = String(user.name || 'Unknown').toUpperCase();
       departmentEl.textContent = user.department || user.course || '';
-      roleEl.textContent = role;
       identifierEl.textContent = identifier;
       const direction = String(scan.direction || '').toUpperCase();
       const hasPresence = direction === 'IN' || direction === 'OUT';
