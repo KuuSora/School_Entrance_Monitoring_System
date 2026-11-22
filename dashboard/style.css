@@ -3209,14 +3209,19 @@ body.dark-mode .scan-register-btn:hover {
   z-index: 1;
   padding: 0;
   box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
 }
+
 
 .id-preview-content .id-card-photo {
   position: absolute;
-  left: 7.30%;
+  left: 5.27%;
   top: 19.53%;
-  width: 49.48%;
-  height: 40.24%;
+  width: clamp(30%, 42.48%, 60%);
+  height: clamp(25%, 37.24%, 55%);
   background: #ffffff00;
   border-radius: 4px;
   overflow: hidden;
@@ -3226,6 +3231,7 @@ body.dark-mode .scan-register-btn:hover {
   align-items: center;
   justify-content: center;
 }
+
 
 .id-preview-content .id-card-photo img {
   display: block;
