@@ -165,7 +165,6 @@ $adminUidFilter = isset($_GET['admin_uid']) ? trim($_GET['admin_uid']) : '';
 $departmentFilter = isset($_GET['department']) ? trim($_GET['department']) : '';
 $roleFilter = isset($_GET['role']) ? strtolower(trim($_GET['role'])) : '';
 $personNameFilter = isset($_GET['person_name']) ? trim($_GET['person_name']) : '';
-$sort = isset($_GET['sort']) ? strtolower(trim($_GET['sort'])) : 'department';
 $suspiciousOnly = isset($_GET['suspicious']) && (int) $_GET['suspicious'] === 1;
 
 $resetHour = get_reset_hour($mysqli);
@@ -228,13 +227,7 @@ $sql = "SELECT s.id, s.uid, s.direction, s.created_at, s.admin_uid,
             WHERE s1.direction = s2.direction
         ) ss ON ss.cur_id = s.id
         {$whereClause}";
-$orderBy = [
-    'department' => "COALESCE(p.department, ''), p.role, COALESCE(p.name, 'New User'), s.id",
-    'role' => "p.role, COALESCE(p.department, ''), COALESCE(p.name, 'New User'), s.id",
-    'name' => "COALESCE(p.name, 'New User'), s.id",
-    'time' => 's.id',
-][$sort] ?? "COALESCE(p.department, ''), p.role, COALESCE(p.name, 'New User'), s.id";
-$sql .= " ORDER BY {$orderBy}";
+$sql .= " ORDER BY s.created_at DESC, s.id DESC";
 
 $result = $mysqli->query($sql);
 $rows = [];

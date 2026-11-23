@@ -5,6 +5,17 @@ if (!isset($_SESSION['admin_uid'])) {
   exit;
 }
 $isMasterAdmin = ($_SESSION['admin_role'] ?? 'admin') === 'master';
+require_once __DIR__ . '/../api/system/db.php';
+$mysqli->query("CREATE TABLE IF NOT EXISTS departments (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  name VARCHAR(128) NOT NULL UNIQUE,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+)");
+$mysqli->query("CREATE TABLE IF NOT EXISTS sections (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  name VARCHAR(128) NOT NULL UNIQUE,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+)");
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -148,7 +159,13 @@ $isMasterAdmin = ($_SESSION['admin_role'] ?? 'admin') === 'master';
                       <th>Time</th>
                     </tr>
                   </thead>
-                  <tbody id="rows"></tbody>
+                  <tbody id="rows" data-loaded="0">
+                    <!-- Loading skeleton rows shown immediately on page load -->
+                    <tr class="scan-skeleton" style="--i: 1;"><td colspan="5"><div class="skeleton-cell"><div class="skeleton-line"></div><div class="skeleton-line short"></div><div class="skeleton-line"></div><div class="skeleton-line short"></div><div class="skeleton-line"></div></div></td></tr>
+                    <tr class="scan-skeleton" style="--i: 2;"><td colspan="5"><div class="skeleton-cell"><div class="skeleton-line"></div><div class="skeleton-line short"></div><div class="skeleton-line"></div><div class="skeleton-line short"></div><div class="skeleton-line"></div></div></td></tr>
+                    <tr class="scan-skeleton" style="--i: 3;"><td colspan="5"><div class="skeleton-cell"><div class="skeleton-line"></div><div class="skeleton-line short"></div><div class="skeleton-line"></div><div class="skeleton-line short"></div><div class="skeleton-line"></div></div></td></tr>
+                    <tr class="scan-skeleton" style="--i: 4;"><td colspan="5"><div class="skeleton-cell"><div class="skeleton-line"></div><div class="skeleton-line short"></div><div class="skeleton-line"></div><div class="skeleton-line short"></div><div class="skeleton-line"></div></div></td></tr>
+                  </tbody>
                 </table>
                 <button type="button" class="btn secondary" id="viewAllLogsBtn">View All Logs <span aria-hidden="true">→</span></button>
               </div>
@@ -184,11 +201,6 @@ $isMasterAdmin = ($_SESSION['admin_role'] ?? 'admin') === 'master';
           <!-- Statistics Cards (Collapsible) -->
           <div class="stats-section" id="statsSection" data-collapsed="1">
             <div class="stats-row">
-            <div class="stat-item stat-today" data-tab="dailyLogsTab" role="button" tabindex="0">
-              <span class="stat-label">Today's Scans</span>
-              <span class="stat-value" id="todayTotal">-</span>
-              <span class="stat-meta" id="todayMeta">In: - | Out: -</span>
-            </div>
             <div class="stat-item stat-inside" data-tab="dashboardTab" role="button" tabindex="0">
               <span class="stat-label">Inside Now</span>
               <span class="stat-value" id="insideTotal">-</span>
@@ -509,7 +521,9 @@ $isMasterAdmin = ($_SESSION['admin_role'] ?? 'admin') === 'master';
                 </div>
                 <div class="field role-field role-student">
                   <label for="regSection">Section</label>
-                  <input id="regSection" name="section" />
+                  <select id="regSection" name="section">
+                    <option value="">Select section</option>
+                  </select>
                 </div>
                 <div class="field role-field role-faculty">
                   <label for="regFacultyId">Faculty ID</label>
@@ -521,7 +535,9 @@ $isMasterAdmin = ($_SESSION['admin_role'] ?? 'admin') === 'master';
                 </div>
                 <div class="field role-field role-faculty role-staff">
                   <label for="regDepartment">Department</label>
-                  <input id="regDepartment" name="department" />
+                  <select id="regDepartment" name="department">
+                    <option value="">Select department</option>
+                  </select>
                 </div>
                 <div class="field role-field role-visitor">
                   <label for="regPurpose">Purpose</label>
@@ -672,45 +688,60 @@ $isMasterAdmin = ($_SESSION['admin_role'] ?? 'admin') === 'master';
               <div class="daily-range-badge"><span></span><strong id="dailyRangeLabel">Today</strong></div>
             </div>
             <div class="daily-report-filters">
-              <div class="daily-filter daily-filter-date">
-                <label for="dailyReportFrom">From</label>
-                <input id="dailyReportFrom" class="daily-report-date" type="date" />
+              <div class="daily-filter-card daily-card-date sort-method-card" data-method="date">
+                <label class="sort-method-toggle">
+                  <input type="checkbox" id="sortMethodDate" />
+                  <span class="sort-method-checkmark"></span>
+                  <span class="sort-method-label">Sort by Date</span>
+                </label>
+                <div class="daily-filter">
+                  <label for="dailyReportFrom">From</label>
+                  <input id="dailyReportFrom" class="daily-report-date" type="date" />
+                </div>
+                <div class="daily-filter">
+                  <label for="dailyReportTo">To</label>
+                  <input id="dailyReportTo" class="daily-report-date" type="date" />
+                </div>
+                <div class="daily-filter daily-filter-quick">
+                  <button type="button" class="btn secondary compact" id="dailyTodayBtn">Today</button>
+                  <button type="button" class="btn secondary compact" id="dailyThisWeekBtn">This week</button>
+                </div>
               </div>
-              <div class="daily-filter daily-filter-date">
-                <label for="dailyReportTo">To</label>
-                <input id="dailyReportTo" class="daily-report-date" type="date" />
+              <div class="daily-filter-card daily-card-role sort-method-card" data-method="role">
+                <label class="sort-method-toggle">
+                  <input type="checkbox" id="sortMethodRole" />
+                  <span class="sort-method-checkmark"></span>
+                  <span class="sort-method-label">Sort by Role</span>
+                </label>
+                <div class="daily-filter">
+                  <label for="dailyDepartmentFilter">Department</label>
+                  <select id="dailyDepartmentFilter">
+                    <option value="">All departments</option>
+                  </select>
+                </div>
+                <div class="daily-filter">
+                  <label for="dailyRoleFilter">Role</label>
+                  <select id="dailyRoleFilter">
+                    <option value="">All roles</option>
+                    <option value="student">Student</option>
+                    <option value="faculty">Faculty</option>
+                    <option value="staff">Staff</option>
+                    <option value="visitor">Visitor</option>
+                    <option value="admin">Admin</option>
+                  </select>
+                </div>
               </div>
-              <div class="daily-filter daily-filter-week">
-                <label>&nbsp;</label>
-                <button type="button" class="btn secondary compact" id="dailyThisWeekBtn">This week</button>
-              </div>
-              <div class="daily-filter daily-filter-person">
-                <label for="dailyPersonFilter">Individual</label>
-                <input id="dailyPersonFilter" type="search" placeholder="Search name..." autocomplete="off" />
-              </div>
-              <div class="daily-filter">
-                <label for="dailyDepartmentFilter">Department</label>
-                <input id="dailyDepartmentFilter" type="search" placeholder="All departments" autocomplete="off" />
-              </div>
-              <div class="daily-filter">
-                <label for="dailyRoleFilter">Role</label>
-                <select id="dailyRoleFilter">
-                  <option value="">All roles</option>
-                  <option value="student">Student</option>
-                  <option value="faculty">Faculty</option>
-                  <option value="staff">Staff</option>
-                  <option value="visitor">Visitor</option>
-                  <option value="admin">Admin</option>
-                </select>
-              </div>
-              <div class="daily-filter">
-                <label for="dailySort">Sort by</label>
-                <select id="dailySort">
-                  <option value="department">Department</option>
-                  <option value="role">Role</option>
-                  <option value="name">Name</option>
-                  <option value="time">Scan time</option>
-                </select>
+              <div class="daily-filter-card daily-card-individual sort-method-card" data-method="individual">
+                <label class="sort-method-toggle">
+                  <input type="checkbox" id="sortMethodIndividual" />
+                  <span class="sort-method-checkmark"></span>
+                  <span class="sort-method-label">Sort by Individual</span>
+                </label>
+                <div class="daily-filter">
+                  <label for="dailyPersonFilter">Search name</label>
+                  <input id="dailyPersonFilter" type="search" placeholder="Search name..." autocomplete="off" />
+                </div>
+                <p class="card-hint">Enter a name to show all scans for that person.</p>
               </div>
               <div class="daily-filter">
                 <label for="dailyAdminFilter">Recorded by</label>
@@ -875,6 +906,38 @@ $isMasterAdmin = ($_SESSION['admin_role'] ?? 'admin') === 'master';
             </div>
             <div class="settings-item settings-item-wide">
               <div class="settings-item-main">
+                <div class="settings-item-title">Departments &amp; Sections</div>
+                <div class="settings-item-desc">Manage department and section lists used in Register and Daily Logs filters. Master admin only.</div>
+              </div>
+              <div class="settings-item-control settings-dept-section-control">
+                <div class="dept-section-group">
+                  <div class="dept-section-half">
+                    <div class="dept-section-title">Departments</div>
+                    <div class="dept-input-group">
+                      <input id="settingDeptName" type="text" class="settings-input" placeholder="New department name" maxlength="128" />
+                      <button type="button" class="btn secondary compact" id="settingDeptAddBtn">Add</button>
+                    </div>
+                    <div class="dept-list" id="settingDeptList">
+                      <div class="dept-empty">Loading departments...</div>
+                    </div>
+                    <span class="status-pill" id="settingDeptStatus"></span>
+                  </div>
+                  <div class="dept-section-half">
+                    <div class="dept-section-title">Sections</div>
+                    <div class="dept-input-group">
+                      <input id="settingSectionName" type="text" class="settings-input" placeholder="New section name" maxlength="128" />
+                      <button type="button" class="btn secondary compact" id="settingSectionAddBtn">Add</button>
+                    </div>
+                    <div class="dept-list" id="settingSectionList">
+                      <div class="dept-empty">Loading sections...</div>
+                    </div>
+                    <span class="status-pill" id="settingSectionStatus"></span>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="settings-item settings-item-wide">
+              <div class="settings-item-main">
                 <div class="settings-item-title">SMS Notifications</div>
                 <div class="settings-item-desc">Send one first-IN and one OUT notification per student per day. Templates support {name}, {direction}, {uid}, and {time}.</div>
               </div>
@@ -1002,8 +1065,6 @@ $isMasterAdmin = ($_SESSION['admin_role'] ?? 'admin') === 'master';
     const statusEl = document.getElementById('status');
     const adminFilterEl = document.getElementById('adminFilter');
     const suspiciousOnlyEl = document.getElementById('suspiciousOnly');
-    const todayTotalEl = document.getElementById('todayTotal');
-    const todayMetaEl = document.getElementById('todayMeta');
     const weekTotalEl = document.getElementById('weekTotal');
     const weekMetaEl = document.getElementById('weekMeta');
     const monthTotalEl = document.getElementById('monthTotal');
@@ -1144,16 +1205,27 @@ $isMasterAdmin = ($_SESSION['admin_role'] ?? 'admin') === 'master';
     const settingSmsStudentEl = document.getElementById('settingSmsStudent');
     const settingSmsCustomTemplateEl = document.getElementById('settingSmsCustomTemplate');
     const sendStudentSmsBtnEl = document.getElementById('sendStudentSmsBtn');
+    const settingDeptNameEl = document.getElementById('settingDeptName');
+    const settingDeptAddBtnEl = document.getElementById('settingDeptAddBtn');
+    const settingDeptListEl = document.getElementById('settingDeptList');
+    const settingDeptStatusEl = document.getElementById('settingDeptStatus');
+    const settingSectionNameEl = document.getElementById('settingSectionName');
+    const settingSectionAddBtnEl = document.getElementById('settingSectionAddBtn');
+    const settingSectionListEl = document.getElementById('settingSectionList');
+    const settingSectionStatusEl = document.getElementById('settingSectionStatus');
     const saveSettingsBtn = document.getElementById('saveSettingsBtn');
     const deviceStatusGroupEl = document.getElementById('deviceStatusGroup');
     const dailyReportFromEl = document.getElementById('dailyReportFrom');
     const dailyReportToEl = document.getElementById('dailyReportTo');
+    const dailyTodayBtnEl = document.getElementById('dailyTodayBtn');
     const dailyThisWeekBtnEl = document.getElementById('dailyThisWeekBtn');
     const dailyAdminFilterEl = document.getElementById('dailyAdminFilter');
     const dailyDepartmentFilterEl = document.getElementById('dailyDepartmentFilter');
     const dailyRoleFilterEl = document.getElementById('dailyRoleFilter');
     const dailyPersonFilterEl = document.getElementById('dailyPersonFilter');
-    const dailySortEl = document.getElementById('dailySort');
+    const dailySortMethodDateEl = document.getElementById('sortMethodDate');
+    const dailySortMethodRoleEl = document.getElementById('sortMethodRole');
+    const dailySortMethodIndividualEl = document.getElementById('sortMethodIndividual');
     const dailySuspiciousOnlyEl = document.getElementById('dailySuspiciousOnly');
     const dailyPreviewFrameEl = document.getElementById('dailyPreviewFrame');
     const dailyRangeLabelEl = document.getElementById('dailyRangeLabel');
@@ -1286,17 +1358,26 @@ $isMasterAdmin = ($_SESSION['admin_role'] ?? 'admin') === 'master';
       url.searchParams.set('date_from', range.from);
       url.searchParams.set('date_to', range.to);
       url.searchParams.set('format', format);
+      if (dailySortMethodDateEl && dailySortMethodDateEl.checked) {
+        const from = dailyReportFromEl ? dailyReportFromEl.value : '';
+        const to = dailyReportToEl ? dailyReportToEl.value : '';
+        if (from) url.searchParams.set('date_from', from);
+        if (to) url.searchParams.set('date_to', to);
+      }
+      if (dailySortMethodRoleEl && dailySortMethodRoleEl.checked) {
+        const department = dailyDepartmentFilterEl ? dailyDepartmentFilterEl.value.trim() : '';
+        const role = dailyRoleFilterEl ? dailyRoleFilterEl.value : '';
+        if (department) url.searchParams.set('department', department);
+        if (role) url.searchParams.set('role', role);
+      }
+      if (dailySortMethodIndividualEl && dailySortMethodIndividualEl.checked) {
+        const personName = dailyPersonFilterEl ? dailyPersonFilterEl.value.trim() : '';
+        if (personName) url.searchParams.set('person_name', personName);
+      }
       const adminUid = dailyAdminFilterEl ? dailyAdminFilterEl.value : '';
       if (adminUid) {
         url.searchParams.set('admin_uid', adminUid);
       }
-      const department = dailyDepartmentFilterEl ? dailyDepartmentFilterEl.value.trim() : '';
-      if (department) url.searchParams.set('department', department);
-      const role = dailyRoleFilterEl ? dailyRoleFilterEl.value : '';
-      if (role) url.searchParams.set('role', role);
-      const personName = dailyPersonFilterEl ? dailyPersonFilterEl.value.trim() : '';
-      if (personName) url.searchParams.set('person_name', personName);
-      if (dailySortEl && dailySortEl.value) url.searchParams.set('sort', dailySortEl.value);
       if (dailySuspiciousOnlyEl && dailySuspiciousOnlyEl.checked) {
         url.searchParams.set('suspicious', '1');
       }
@@ -1322,17 +1403,26 @@ $isMasterAdmin = ($_SESSION['admin_role'] ?? 'admin') === 'master';
       url.searchParams.set('date_to', range.to);
       url.searchParams.set('format', 'print');
       url.searchParams.set('preview', '1');
+      if (dailySortMethodDateEl && dailySortMethodDateEl.checked) {
+        const from = dailyReportFromEl ? dailyReportFromEl.value : '';
+        const to = dailyReportToEl ? dailyReportToEl.value : '';
+        if (from) url.searchParams.set('date_from', from);
+        if (to) url.searchParams.set('date_to', to);
+      }
+      if (dailySortMethodRoleEl && dailySortMethodRoleEl.checked) {
+        const department = dailyDepartmentFilterEl ? dailyDepartmentFilterEl.value.trim() : '';
+        const role = dailyRoleFilterEl ? dailyRoleFilterEl.value : '';
+        if (department) url.searchParams.set('department', department);
+        if (role) url.searchParams.set('role', role);
+      }
+      if (dailySortMethodIndividualEl && dailySortMethodIndividualEl.checked) {
+        const personName = dailyPersonFilterEl ? dailyPersonFilterEl.value.trim() : '';
+        if (personName) url.searchParams.set('person_name', personName);
+      }
       const adminUid = dailyAdminFilterEl ? dailyAdminFilterEl.value : '';
       if (adminUid) {
         url.searchParams.set('admin_uid', adminUid);
       }
-      const department = dailyDepartmentFilterEl ? dailyDepartmentFilterEl.value.trim() : '';
-      if (department) url.searchParams.set('department', department);
-      const role = dailyRoleFilterEl ? dailyRoleFilterEl.value : '';
-      if (role) url.searchParams.set('role', role);
-      const personName = dailyPersonFilterEl ? dailyPersonFilterEl.value.trim() : '';
-      if (personName) url.searchParams.set('person_name', personName);
-      if (dailySortEl && dailySortEl.value) url.searchParams.set('sort', dailySortEl.value);
       if (dailySuspiciousOnlyEl && dailySuspiciousOnlyEl.checked) {
         url.searchParams.set('suspicious', '1');
       }
@@ -1344,9 +1434,6 @@ $isMasterAdmin = ($_SESSION['admin_role'] ?? 'admin') === 'master';
       if (!stats) {
         return;
       }
-
-      if (todayTotalEl) todayTotalEl.textContent = stats.today.total;
-      if (todayMetaEl) todayMetaEl.textContent = `In: ${stats.today.in} | Out: ${stats.today.out}`;
 
       if (weekTotalEl) weekTotalEl.textContent = stats.week.total;
       if (weekMetaEl) weekMetaEl.textContent = `Avg/day: ${stats.week.avg_per_day}`;
@@ -2674,12 +2761,25 @@ $isMasterAdmin = ($_SESSION['admin_role'] ?? 'admin') === 'master';
       }
     }
 
+    async function loadStats() {
+      try {
+        const res = await fetch('../api/scans/get_stats.php', { cache: 'no-store' });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (!data.ok) return;
+        setStats(data.stats);
+      } catch (err) {
+        // ignore — stats will retry on next cycle
+      }
+    }
+
     async function loadScans() {
       const adminUid = getAdminFilterValue();
       const suspiciousOnly = suspiciousOnlyEl && suspiciousOnlyEl.checked ? 1 : 0;
       try {
         const url = new URL('../api/scans/get_scans.php', window.location.href);
         url.searchParams.set('limit', '30');
+        url.searchParams.set('since_id', lastScanId);
         if (adminUid) url.searchParams.set('admin_uid', adminUid);
         if (suspiciousOnly) url.searchParams.set('suspicious', '1');
         const res = await fetch(url.toString());
@@ -2701,8 +2801,6 @@ $isMasterAdmin = ($_SESSION['admin_role'] ?? 'admin') === 'master';
           console.error('get_scans.php responded with ok=false', data);
           return;
         }
-
-        setStats(data.stats);
 
         let newHtml = '';
         let newestScan = null;
@@ -2738,14 +2836,31 @@ $isMasterAdmin = ($_SESSION['admin_role'] ?? 'admin') === 'master';
         });
 
         // Update lastScanId to the highest ID we just loaded
+        let hasNewData = false;
         if (data.data.length > 0) {
           const maxId = Math.max(...data.data.map(r => parseInt(r.id)));
           if (maxId > lastScanId) {
             lastScanId = maxId;
+            hasNewData = true;
           }
         }
 
-        rowsEl.innerHTML = newHtml;
+        const isFirstLoad = rowsEl.getAttribute('data-loaded') === '0';
+
+        // Only replace table content on first load or when there's actually new data.
+        // This prevents the table from flashing empty then refilling on every poll.
+        if (isFirstLoad || hasNewData) {
+          // Fade out before replacing
+          rowsEl.style.opacity = '0';
+          await new Promise(r => setTimeout(r, 150));
+
+          rowsEl.innerHTML = newHtml;
+          rowsEl.setAttribute('data-loaded', '1');
+
+          // Fade in new content
+          rowsEl.style.opacity = '1';
+        }
+
         statusEl.textContent = `Last update: ${new Date().toLocaleTimeString()}`;
 
         // highlight the newest scan row with a glow animation
@@ -3203,13 +3318,41 @@ $isMasterAdmin = ($_SESSION['admin_role'] ?? 'admin') === 'master';
     if (dailyAdminFilterEl) {
       dailyAdminFilterEl.addEventListener('change', refreshDailyPreview);
     }
-    [dailyDepartmentFilterEl, dailyRoleFilterEl, dailyPersonFilterEl, dailySortEl].forEach(element => {
+    [dailyDepartmentFilterEl, dailyRoleFilterEl, dailyPersonFilterEl].forEach(element => {
       if (!element) return;
       element.addEventListener('input', refreshDailyPreview);
       element.addEventListener('change', refreshDailyPreview);
     });
+    [dailySortMethodDateEl, dailySortMethodRoleEl, dailySortMethodIndividualEl].forEach(el => {
+      if (!el) return;
+      const card = el.closest('.sort-method-card');
+
+      // Auto-check when clicking anywhere inside the card (except the toggle itself)
+      card.addEventListener('click', (event) => {
+        const toggle = event.target.closest('.sort-method-toggle');
+        if (!toggle) {
+          el.checked = true;
+          card.classList.add('sort-method-active');
+          refreshDailyPreview();
+        }
+      });
+
+      // Sync glow state when checkbox changes (click or programmatic)
+      el.addEventListener('change', () => {
+        card.classList.toggle('sort-method-active', el.checked);
+        refreshDailyPreview();
+      });
+    });
     if (dailySuspiciousOnlyEl) {
       dailySuspiciousOnlyEl.addEventListener('change', refreshDailyPreview);
+    }
+    if (dailyTodayBtnEl) {
+      dailyTodayBtnEl.addEventListener('click', () => {
+        const today = formatLocalDateInput(new Date());
+        dailyReportFromEl.value = today;
+        dailyReportToEl.value = today;
+        refreshDailyPreview();
+      });
     }
     if (adminFilterEl) {
       adminFilterEl.addEventListener('change', () => {
@@ -3480,6 +3623,7 @@ $isMasterAdmin = ($_SESSION['admin_role'] ?? 'admin') === 'master';
     }
 
     let scanPollInterval = null;
+    let statsPollInterval = null;
     let suspiciousPollInterval = null;
     let latestScanPollInterval = null;
     let registerPollInterval = null;
@@ -3631,6 +3775,216 @@ $isMasterAdmin = ($_SESSION['admin_role'] ?? 'admin') === 'master';
       }
     }
 
+    async function loadDepartments() {
+      if (!settingDeptListEl) return;
+      try {
+        const res = await fetch('../api/system/departments.php');
+        const data = await res.json();
+        if (!data.ok || !Array.isArray(data.data)) {
+          const msg = data && data.error ? data.error : 'Unable to load departments';
+          settingDeptListEl.innerHTML = `<div class="dept-empty">${escapeHtml(msg)}</div>`;
+          return;
+        }
+        if (data.data.length === 0) {
+          settingDeptListEl.innerHTML = '<div class="dept-empty">No departments yet</div>';
+          return;
+        }
+        settingDeptListEl.innerHTML = data.data.map(dept => `
+          <div class="dept-item">
+            <span class="dept-name">${escapeHtml(dept.name)}</span>
+            <button type="button" class="dept-delete" data-dept-id="${dept.id}" title="Delete">×</button>
+          </div>
+        `).join('');
+        settingDeptListEl.querySelectorAll('.dept-delete').forEach(btn => {
+          btn.addEventListener('click', async () => {
+            const id = btn.dataset.deptId;
+            if (!confirm('Delete this department?')) return;
+            try {
+              const res = await fetch(`../api/system/departments.php?id=${id}`, { method: 'DELETE' });
+              const result = await res.json();
+              if (result.ok) {
+                loadDepartments();
+                populateDropdowns();
+                if (settingDeptStatusEl) settingDeptStatusEl.textContent = 'Department deleted';
+                setTimeout(() => { if (settingDeptStatusEl) settingDeptStatusEl.textContent = ''; }, 3000);
+              } else {
+                if (settingDeptStatusEl) settingDeptStatusEl.textContent = result.error || 'Delete failed';
+              }
+            } catch (err) {
+              if (settingDeptStatusEl) settingDeptStatusEl.textContent = 'Delete failed';
+            }
+          });
+        });
+        populateDropdowns();
+      } catch (err) {
+        if (settingDeptListEl) settingDeptListEl.innerHTML = '<div class="dept-empty">Unable to load departments</div>';
+        console.error('Departments load error:', err);
+      }
+    }
+
+    async function addDepartment() {
+      if (!settingDeptNameEl || !settingDeptStatusEl) return;
+      const name = settingDeptNameEl.value.trim();
+      if (!name) {
+        settingDeptStatusEl.textContent = 'Enter a department name';
+        return;
+      }
+      settingDeptStatusEl.textContent = 'Adding...';
+      try {
+        const res = await fetch('../api/system/departments.php', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name })
+        });
+        const data = await res.json();
+        if (data.ok) {
+          settingDeptNameEl.value = '';
+          settingDeptStatusEl.textContent = 'Department added';
+          setTimeout(() => { settingDeptStatusEl.textContent = ''; }, 3000);
+          loadDepartments();
+          populateDropdowns();
+        } else {
+          settingDeptStatusEl.textContent = data.error || 'Add failed';
+        }
+      } catch (err) {
+        settingDeptStatusEl.textContent = 'Add failed';
+      }
+    }
+
+    async function populateDropdowns() {
+      try {
+        const res = await fetch('../api/system/departments.php');
+        const data = await res.json();
+        if (!data.ok || !Array.isArray(data.data)) return;
+        const options = data.data.map(dept => `<option value="${escapeHtml(dept.name)}">${escapeHtml(dept.name)}</option>`).join('');
+        if (dailyDepartmentFilterEl) {
+          dailyDepartmentFilterEl.innerHTML = '<option value="">All departments</option>' + options;
+        }
+        const regDeptEl = document.getElementById('regDepartment');
+        if (regDeptEl) {
+          const currentValue = regDeptEl.value;
+          regDeptEl.innerHTML = '<option value="">Select department</option>' + options;
+          if (currentValue && Array.from(regDeptEl.options).some(opt => opt.value === currentValue)) {
+            regDeptEl.value = currentValue;
+          }
+        }
+      } catch (err) {
+        // ignore
+      }
+
+      try {
+        const res = await fetch('../api/system/sections.php');
+        const data = await res.json();
+        if (!data.ok || !Array.isArray(data.data)) return;
+        const options = data.data.map(section => `<option value="${escapeHtml(section.name)}">${escapeHtml(section.name)}</option>`).join('');
+        const regSectionEl = document.getElementById('regSection');
+        if (regSectionEl) {
+          const currentValue = regSectionEl.value;
+          regSectionEl.innerHTML = '<option value="">Select section</option>' + options;
+          if (currentValue && Array.from(regSectionEl.options).some(opt => opt.value === currentValue)) {
+            regSectionEl.value = currentValue;
+          }
+        }
+      } catch (err) {
+        // ignore
+      }
+    }
+
+    async function loadSections() {
+      if (!settingSectionListEl) return;
+      try {
+        const res = await fetch('../api/system/sections.php');
+        const data = await res.json();
+        if (!data.ok || !Array.isArray(data.data)) {
+          const msg = data && data.error ? data.error : 'Unable to load sections';
+          settingSectionListEl.innerHTML = `<div class="dept-empty">${escapeHtml(msg)}</div>`;
+          return;
+        }
+        if (data.data.length === 0) {
+          settingSectionListEl.innerHTML = '<div class="dept-empty">No sections yet</div>';
+          return;
+        }
+        settingSectionListEl.innerHTML = data.data.map(section => `
+          <div class="dept-item">
+            <span class="dept-name">${escapeHtml(section.name)}</span>
+            <button type="button" class="dept-delete" data-section-id="${section.id}" title="Delete">×</button>
+          </div>
+        `).join('');
+        settingSectionListEl.querySelectorAll('.dept-delete').forEach(btn => {
+          btn.addEventListener('click', async () => {
+            const id = btn.dataset.sectionId;
+            if (!confirm('Delete this section?')) return;
+            try {
+              const res = await fetch(`../api/system/sections.php?id=${id}`, { method: 'DELETE' });
+              const result = await res.json();
+              if (result.ok) {
+                loadSections();
+                populateDropdowns();
+                if (settingSectionStatusEl) settingSectionStatusEl.textContent = 'Section deleted';
+                setTimeout(() => { if (settingSectionStatusEl) settingSectionStatusEl.textContent = ''; }, 3000);
+              } else {
+                if (settingSectionStatusEl) settingSectionStatusEl.textContent = result.error || 'Delete failed';
+              }
+            } catch (err) {
+              if (settingSectionStatusEl) settingSectionStatusEl.textContent = 'Delete failed';
+            }
+          });
+        });
+        populateDropdowns();
+      } catch (err) {
+        if (settingSectionListEl) settingSectionListEl.innerHTML = '<div class="dept-empty">Unable to load sections</div>';
+      }
+    }
+
+    async function addSection() {
+      if (!settingSectionNameEl || !settingSectionStatusEl) return;
+      const name = settingSectionNameEl.value.trim();
+      if (!name) {
+        settingSectionStatusEl.textContent = 'Enter a section name';
+        return;
+      }
+      settingSectionStatusEl.textContent = 'Adding...';
+      try {
+        const res = await fetch('../api/system/sections.php', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name })
+        });
+        const data = await res.json();
+        if (data.ok) {
+          settingSectionNameEl.value = '';
+          settingSectionStatusEl.textContent = 'Section added';
+          setTimeout(() => { settingSectionStatusEl.textContent = ''; }, 3000);
+          loadSections();
+          populateDropdowns();
+        } else {
+          settingSectionStatusEl.textContent = data.error || 'Add failed';
+        }
+      } catch (err) {
+        settingSectionStatusEl.textContent = 'Add failed';
+      }
+    }
+
+    async function populateDropdowns() {
+      await populateDepartmentDropdowns();
+      try {
+        const res = await fetch('../api/system/sections.php');
+        const data = await res.json();
+        if (!data.ok || !Array.isArray(data.data)) return;
+        const options = data.data.map(section => `<option value="${escapeHtml(section.name)}">${escapeHtml(section.name)}</option>`).join('');
+        const regSectionEl = document.getElementById('regSection');
+        if (regSectionEl) {
+          const currentValue = regSectionEl.value;
+          regSectionEl.innerHTML = '<option value="">Select section</option>' + options;
+          if (currentValue && Array.from(regSectionEl.options).some(opt => opt.value === currentValue)) {
+            regSectionEl.value = currentValue;
+          }
+        }
+      } catch (err) {
+        // ignore
+      }
+    }
+
     function applySettings(settings) {
       if (!settings) return;
       settingsData = { ...settingsData, ...settings };
@@ -3755,6 +4109,30 @@ $isMasterAdmin = ($_SESSION['admin_role'] ?? 'admin') === 'master';
       });
     }
 
+    if (settingDeptAddBtnEl) {
+      settingDeptAddBtnEl.addEventListener('click', addDepartment);
+    }
+    if (settingDeptNameEl) {
+      settingDeptNameEl.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          addDepartment();
+        }
+      });
+    }
+
+    if (settingSectionAddBtnEl) {
+      settingSectionAddBtnEl.addEventListener('click', addSection);
+    }
+    if (settingSectionNameEl) {
+      settingSectionNameEl.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          addSection();
+        }
+      });
+    }
+
     if (sendStudentSmsBtnEl) {
       sendStudentSmsBtnEl.addEventListener('click', async () => {
         const liveMessageStatusEl = document.getElementById('liveMessageStatus');
@@ -3798,11 +4176,13 @@ $isMasterAdmin = ($_SESSION['admin_role'] ?? 'admin') === 'master';
 
     function clearPollingIntervals() {
       if (scanPollInterval) clearInterval(scanPollInterval);
+      if (statsPollInterval) clearInterval(statsPollInterval);
       if (suspiciousPollInterval) clearInterval(suspiciousPollInterval);
       if (latestScanPollInterval) clearInterval(latestScanPollInterval);
       if (registerPollInterval) clearInterval(registerPollInterval);
       if (adminPollInterval) clearInterval(adminPollInterval);
       scanPollInterval = null;
+      statsPollInterval = null;
       suspiciousPollInterval = null;
       latestScanPollInterval = null;
       registerPollInterval = null;
@@ -3813,12 +4193,17 @@ $isMasterAdmin = ($_SESSION['admin_role'] ?? 'admin') === 'master';
       clearPollingIntervals();
       const scanMs = Math.max(1000, (parseInt(settingsData.refresh_today_scan || 5, 10) * 1000));
       const suspiciousMs = Math.max(1000, (parseInt(settingsData.refresh_suspicious_alerts || 10, 10) * 1000));
+      const statsMs = 30000; // stats cached 30s server-side, refresh every 30s
       scanPollInterval = setInterval(loadScans, scanMs);
+      statsPollInterval = setInterval(loadStats, statsMs);
       suspiciousPollInterval = setInterval(loadSuspicious, suspiciousMs);
       pollLatestScan();
       latestScanPollInterval = setInterval(pollLatestScan, 1000);
       registerPollInterval = setInterval(pollRegisterSignal, 1500);
       adminPollInterval = setInterval(pollAdminSignal, 1500);
+      // initial loads
+      loadStats();
+      loadScans();
     }
 
     // Theme switcher logic
@@ -3840,6 +4225,8 @@ $isMasterAdmin = ($_SESSION['admin_role'] ?? 'admin') === 'master';
 
     loadSettings();
     loadSmsStudents();
+    loadDepartments();
+    loadSections();
     loadDeviceStatus();
     setInterval(loadDeviceStatus, 15000);
     restartPollingIntervals();
