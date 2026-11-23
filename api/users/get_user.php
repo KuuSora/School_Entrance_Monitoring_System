@@ -1,6 +1,7 @@
 <?php
 header('Content-Type: application/json');
 require_once __DIR__ . '/../system/db.php';
+require_once __DIR__ . '/../cache/cache.php';
 
 function tableHasColumn(mysqli $mysqli, string $table, string $column): bool {
     $tbl = $mysqli->real_escape_string($table);
@@ -28,6 +29,13 @@ if ($uid === '') {
     exit;
 }
 $uid_norm = strtoupper(preg_replace('/[^0-9A-Fa-f]/', '', $uid));
+
+// Cache user lookup for 5 minutes to avoid repeated DB hits for same card
+$cachedUser = cache_get('user:' . $uid_norm);
+if ($cachedUser !== null) {
+    echo json_encode(['ok' => true, 'data' => $cachedUser, 'cached' => true]);
+    exit;
+}
 
 $studentEmail = columnOrNull($mysqli, 'students', 'email', 'email');
 $studentPhone = columnOrNull($mysqli, 'students', 'phone', 'phone');
@@ -100,5 +108,8 @@ if (!empty($user['photo'])) {
         $user['photo'] = null;
     }
 }
+
+// Cache user lookup for 5 minutes
+cache_set('user:' . $uid_norm, $user, 300);
 
 echo json_encode(['ok' => true, 'data' => $user]);

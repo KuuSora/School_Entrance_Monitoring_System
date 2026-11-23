@@ -3,6 +3,7 @@ header('Content-Type: application/json');
 require_once __DIR__ . '/../system/db.php';
 require_once __DIR__ . '/../system/emailer.php';
 require_once __DIR__ . '/../../bin/textbee_utils.php';
+require_once __DIR__ . '/../cache/cache.php';
 
 // allow scanner to provide `admin_uid`, but prefer the logged-in admin session when present
 session_start();
@@ -160,6 +161,9 @@ if ($admin_uid !== null) {
 }
 $ok = $stmt->execute();
 $stmt->close();
+
+// Invalidate latest scan cache so the display fetches the new scan from DB
+cache_delete('latest_scan');
 
 if (!$ok) {
     http_response_code(500);

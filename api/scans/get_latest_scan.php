@@ -1,9 +1,14 @@
 <?php
 header('Content-Type: application/json');
 require_once __DIR__ . '/../system/db.php';
-require_once __DIR__ . '/../system/auth.php';
+require_once __DIR__ . '/../cache/cache.php';
 
-require_admin_session();
+// Cache latest scan for 2 seconds to avoid repeated DB hits while polling
+$cachedScan = cache_get('latest_scan');
+if ($cachedScan !== null) {
+    echo json_encode(['ok' => true, 'data' => $cachedScan, 'cached' => true]);
+    exit;
+}
 
 $result = $mysqli->query(
     "SELECT s.id, s.uid, s.direction, s.created_at,
@@ -28,4 +33,8 @@ if (!$result) {
 
 $scan = $result->fetch_assoc();
 $result->free();
+
+// Cache for 2 seconds (match the 1s poll interval on the display page)
+cache_set('latest_scan', $scan ?: null, 2);
+
 echo json_encode(['ok' => true, 'data' => $scan ?: null]);

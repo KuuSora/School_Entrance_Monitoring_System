@@ -162,7 +162,7 @@ $isMasterAdmin = ($_SESSION['admin_role'] ?? 'admin') === 'master';
               <div class="id-preview-content">
                 <div id="idCardDisplay" class="id-card-display">
                   <div class="id-card">
-                    <div class="id-card-base"></div>
+                    <div class="id-card-base"><img src="../image/idcardtem.png" alt="ID Card Template"></div>
 <div class="id-card-content">
                 <div class="id-card-photo">
                   <img id="idCardPhoto" src="../image/nophoto_s.png" alt="Student Photo">

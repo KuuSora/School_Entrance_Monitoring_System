@@ -1,9 +1,5 @@
 <?php
-session_start();
-if (!isset($_SESSION['admin_uid'])) {
-    header('Location: login.php');
-    exit;
-}
+// Public student entrance display - no authentication required
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -71,26 +67,6 @@ if (!isset($_SESSION['admin_uid'])) {
       font-size: clamp(13px, 1.4vw, 18px);
     }
 
-    .display-actions {
-      display: flex;
-      position: absolute;
-      top: 0;
-      right: 0;
-      gap: 10px;
-    }
-
-    button {
-      border: 1px solid rgba(148, 163, 184, .45);
-      border-radius: 9px;
-      padding: 10px 14px;
-      color: var(--text);
-      background: rgba(15, 23, 42, .65);
-      cursor: pointer;
-      font: inherit;
-    }
-
-    button:hover { background: var(--surface-light); }
-
     .status {
       min-height: 24px;
       color: var(--muted);
@@ -98,9 +74,9 @@ if (!isset($_SESSION['admin_uid'])) {
     }
 
     .id-card {
-      width: min(88vw, 470px);
-      aspect-ratio: 2 / 3;
-      max-height: min(70vh, 650px);
+      width: min(85vw, 420px);
+      max-height: 80vh;
+      aspect-ratio: 3 / 4;
       display: block;
       position: relative;
       overflow: hidden;
@@ -131,14 +107,10 @@ if (!isset($_SESSION['admin_uid'])) {
     }
 
     .id-card-base {
-      position: absolute;
-      inset: 0;
+      display: block;
       width: 100%;
       height: 100%;
-      background-image: url('../image/idcardtem.png');
-      background-size: contain;
-      background-repeat: no-repeat;
-      background-position: center;
+      object-fit: contain;
       z-index: 0;
     }
 
@@ -153,27 +125,22 @@ if (!isset($_SESSION['admin_uid'])) {
 
     .id-card-photo {
       position: absolute;
-      left: 15%;
-      top: 22.7%;
-      width: 40%;
+      left: 11%;
+      top: 22%;
+      width: 37.4%;
       height: 35%;
       background: #ffffff00;
       border-radius: 4px;
       overflow: hidden;
       z-index: 1;
       box-sizing: border-box;
-      display: flex;
-      align-items: center;
-      justify-content: center;
     }
 
     .id-card-photo img {
       display: block;
-      width: 70%;
+      width: 100%;
       height: 100%;
-      max-width: 100%;
-      max-height: 100%;
-      object-fit: contain;
+      object-fit: cover;
       object-position: center;
     }
 
@@ -198,7 +165,7 @@ if (!isset($_SESSION['admin_uid'])) {
     .id-card-department {
       position: absolute;
       left: 5%;
-      top: 68%;
+      top: 65%;
       width: 90%;
       height: 5%;
       font-size: clamp(11px, 2vw, 14px);
@@ -248,8 +215,8 @@ if (!isset($_SESSION['admin_uid'])) {
 
     .card-presence {
       position: absolute;
-      top: 2%;
-      left: 385px;
+      top: 10%;
+      left: 38px;
       z-index: 3;
       min-width: 90px;
       padding: 8px 14px;
@@ -281,7 +248,6 @@ if (!isset($_SESSION['admin_uid'])) {
     @media (max-width: 700px) {
       body { overflow: auto; padding: 20px 0; }
       .display-header { flex-direction: column; }
-      .display-actions { position: static; }
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -296,10 +262,6 @@ if (!isset($_SESSION['admin_uid'])) {
         <h1 class="display-heading">School Entrance Monitoring</h1>
         <p class="display-subtitle">Student entrance display</p>
       </div>
-      <div class="display-actions">
-        <button id="fullscreenButton" type="button">Full screen</button>
-        <button id="closeButton" type="button">Close</button>
-      </div>
     </header>
 
     <div id="status" class="status" aria-live="polite">Waiting for the next scan...</div>
@@ -309,7 +271,7 @@ if (!isset($_SESSION['admin_uid'])) {
     </section>
 
     <section id="idCard" class="id-card hidden" aria-live="polite">
-      <div class="id-card-base"></div>
+      <img class="id-card-base" src="../image/idcardtem.png" alt="ID Card Template">
       <div class="id-card-content">
         <div class="id-card-photo">
           <img id="photo" src="../image/nophoto_s.png" alt="Student Photo">
@@ -418,10 +380,6 @@ if (!isset($_SESSION['admin_uid'])) {
       }
     }
 
-    document.getElementById('fullscreenButton').addEventListener('click', () => {
-      if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen();
-    });
-    document.getElementById('closeButton').addEventListener('click', () => window.close());
     pollLatestScan();
     setInterval(pollLatestScan, 1000);
   </script>

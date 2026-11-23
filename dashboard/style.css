@@ -194,17 +194,26 @@ body.dark-mode .topbar {
 
 .admin-name {
   font-size: 13px;
-  color: #ffffff;
+  color: var(--ink);
   font-weight: 600;
+}
+
+body.dark-mode .admin-name {
+  color: #ffffff;
   text-shadow: 0 1px 3px rgba(0,0,0,0.8);
 }
 
 .notification-menu { position: relative; }
 .notification-button {
-  position: relative; border: 0; background: transparent; color: #fff;
+  position: relative; border: 0; background: transparent; color: var(--ink);
   padding: 8px; cursor: pointer; border-radius: 50%;
 }
-.notification-button:hover { background: rgba(255,255,255,.18); }
+.notification-button:hover { background: rgba(0,0,0,.08); }
+
+body.dark-mode .notification-button {
+  color: #fff;
+}
+body.dark-mode .notification-button:hover { background: rgba(255,255,255,.18); }
 .notification-button svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; }
 .notification-count {
   position: absolute; top: 0; right: 0; min-width: 16px; height: 16px;
@@ -246,12 +255,20 @@ body.dark-mode .topbar {
   gap: 10px;
   margin: 0 10px;
   padding: 6px 10px;
-  border: 1px solid rgba(255,255,255,.45);
+  border: 1px solid rgba(0,0,0,.18);
   border-radius: 999px;
-  color: #fff;
+  background: rgba(255,255,255,.7);
+  color: var(--ink);
   font-size: 11px;
   font-weight: 600;
   letter-spacing: .01em;
+  box-shadow: 0 1px 3px rgba(0,0,0,.08);
+}
+
+body.dark-mode .device-status-group {
+  border: 1px solid rgba(255,255,255,.35);
+  background: rgba(20,25,40,.7);
+  color: #fff;
 }
 
 .device-status-item {
@@ -265,7 +282,11 @@ body.dark-mode .topbar {
   width: 9px;
   height: 9px;
   border-radius: 50%;
-  background: #9ca3af;
+  background: #6b7280;
+  box-shadow: 0 0 0 2px rgba(0,0,0,.12);
+}
+
+body.dark-mode .device-status-dot {
   box-shadow: 0 0 0 2px rgba(255,255,255,.28);
 }
 
@@ -333,7 +354,7 @@ body.sidebar-hovered .panel-fixed {
   align-items: center;
   gap: 10px;
   padding: 10px 12px;
-  width: 70%;
+  width: 100%;
   font-weight: 700;
   letter-spacing: 0.5px;
   font-size: 14px;
@@ -395,7 +416,7 @@ body.dark-mode .nav-brand {
   display: flex;
   align-items: center;
   gap: 10px;
-  width: 70%;
+  width: 100%;
   cursor: pointer;
   transition: all 0.2s;
   opacity: 0.92;
@@ -830,47 +851,71 @@ body.dark-mode .overview-card {
   flex-direction: column;
   align-items: flex-start;
   gap: 4px;
-  padding: 12px 14px;
+  padding: 14px 16px;
   background: #ffffff;
   border: 1px solid var(--stroke);
-  border-radius: 12px;
-  box-shadow: 0 3px 10px rgba(56, 189, 248, 0.3);
+  border-radius: 14px;
+  box-shadow: 0 4px 12px rgba(56, 189, 248, 0.15);
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.stat-item:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 20px rgba(56, 189, 248, 0.25);
 }
 
 .stat-item-alert {
   border-color: rgba(220, 38, 38, 0.25);
 }
 
+/* Today's Scans - Blue */
 body:not(.dark-mode) .stat-today {
-  background: linear-gradient(135deg, #ffffff 0%, #dbeafe 100%);
-  border-left: 3px solid var(--accent);
+  background: linear-gradient(135deg, #dbeafe 0%, #bfdbfe 100%);
+  border-left: 4px solid #2563eb;
 }
-.stat-today .stat-label { color: var(--accent-dark); }
+.stat-today .stat-label { color: #1e40af; }
+.stat-today .stat-value { color: #2563eb; }
 
+/* Inside Now - Green/Teal */
 body:not(.dark-mode) .stat-inside {
-  background: linear-gradient(135deg, #ffffff 0%, #bfdbfe 100%);
-  border-left: 3px solid var(--accent-dark);
+  background: linear-gradient(135deg, #d1fae5 0%, #a7f3d0 100%);
+  border-left: 4px solid #10b981;
 }
-.stat-inside .stat-label { color: var(--accent); }
+.stat-inside .stat-label { color: #047857; }
+.stat-inside .stat-value { color: #10b981; }
 
+/* Suspicious Records - Red */
 body:not(.dark-mode) .stat-item-alert {
-  background: linear-gradient(135deg, #ffffff 0%, #fee2e2 100%);
-  border-left: 3px solid var(--danger);
+  background: linear-gradient(135deg, #fee2e2 0%, #fecaca 100%);
+  border-left: 4px solid #ef4444;
 }
-.stat-item-alert .stat-label { color: var(--danger); }
+.stat-item-alert .stat-label { color: #b91c1c; }
+.stat-item-alert .stat-value { color: #ef4444; }
 
-body:not(.dark-mode) .card-week,
+/* Weekly Scans - Purple */
+body:not(.dark-mode) .card-week {
+  background: linear-gradient(135deg, #ede9fe 0%, #ddd6fe 100%);
+  border-left: 4px solid #8b5cf6;
+}
+.card-week h3 { color: #6d28d9; }
+.card-week .value { color: #8b5cf6; }
+
+/* Monthly Scans - Indigo */
 body:not(.dark-mode) .card-month {
-  background: linear-gradient(135deg, #ffffff 0%, #dbeafe 100%);
-  border-left: 3px solid var(--accent);
+  background: linear-gradient(135deg, #e0e7ff 0%, #c7d2fe 100%);
+  border-left: 4px solid #6366f1;
 }
+.card-month h3 { color: #4338ca; }
+.card-month .value { color: #6366f1; }
 
+/* Active - Yellow/Amber */
 body:not(.dark-mode) .card-active {
-  background: linear-gradient(135deg, #ffffff 0%, #fef9e7 100%);
+  background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
   border: 1px solid var(--stroke);
-  border-left: 3px solid var(--yellow-accent);
+  border-left: 4px solid #d97706;
 }
-.card-active h3 { color: var(--yellow-accent); }
+.card-active h3 { color: #92400e; }
+.card-active .value { color: #d97706; }
 
 .stat-suspicious .stat-value {
   color: var(--danger);
@@ -899,8 +944,8 @@ body:not(.dark-mode) .card-active {
 }
 
 .stat-value {
-  font-size: 20px;
-  font-weight: 700;
+  font-size: 24px;
+  font-weight: 800;
   color: var(--accent);
   margin-right: auto;
   overflow-wrap: break-word;
@@ -918,10 +963,54 @@ body:not(.dark-mode) .card-active {
   word-break: break-word;
 }
 
+/* Dark mode - colored cards */
 body.dark-mode .stat-item {
   background: #2c2d57;
   border-color: #3b3d77;
 }
+
+body.dark-mode .stat-today {
+  background: linear-gradient(135deg, #1e3a5f 0%, #1e3a8f 100%);
+  border-left: 4px solid #60a5fa;
+}
+body.dark-mode .stat-today .stat-label { color: #93c5fd; }
+body.dark-mode .stat-today .stat-value { color: #60a5fa; }
+
+body.dark-mode .stat-inside {
+  background: linear-gradient(135deg, #0f4b4b 0%, #1a5f5f 100%);
+  border-left: 4px solid #34d399;
+}
+body.dark-mode .stat-inside .stat-label { color: #6ee7b7; }
+body.dark-mode .stat-inside .stat-value { color: #34d399; }
+
+body.dark-mode .stat-item-alert {
+  background: linear-gradient(135deg, #4a1a1a 0%, #5f2a2a 100%);
+  border-left: 4px solid #f87171;
+  border-color: rgba(248, 113, 113, 0.18);
+}
+body.dark-mode .stat-item-alert .stat-label { color: #fca5a5; }
+body.dark-mode .stat-item-alert .stat-value { color: #f87171; }
+
+body.dark-mode .card-week {
+  background: linear-gradient(135deg, #3b1a6b 0%, #5b21b6 100%);
+  border-left: 4px solid #a78bfa;
+}
+body.dark-mode .card-week h3 { color: #c4b5fd; }
+body.dark-mode .card-week .value { color: #a78bfa; }
+
+body.dark-mode .card-month {
+  background: linear-gradient(135deg, #312e81 0%, #4338ca 100%);
+  border-left: 4px solid #818cf8;
+}
+body.dark-mode .card-month h3 { color: #a5b4fc; }
+body.dark-mode .card-month .value { color: #818cf8; }
+
+body.dark-mode .card-active {
+  background: linear-gradient(135deg, #713f12 0%, #92400e 100%);
+  border-left: 4px solid #fbbf24;
+}
+body.dark-mode .card-active h3 { color: #fcd34d; }
+body.dark-mode .card-active .value { color: #fbbf24; }
 
 body.dark-mode .stat-item-alert {
   background: #2a2348;
@@ -3154,45 +3243,36 @@ body.dark-mode .scan-register-btn:hover {
   letter-spacing: 0.2px;
 }
 
-/* ID Preview content - overflow fix, fills available space */
+/* ID Preview content - scales with viewport like student display */
 .id-preview-content {
-  container-type: size;
-  container-name: idcard;
-  aspect-ratio: 2 / 3;
-  max-width: 720px;
-  width: 100%;
+  width: min(85vw, 420px);
+  max-height: 80vh;
+  aspect-ratio: 3 / 4;
   margin: 0 auto;
-  background-image: url('../image/idcardtem.png');
-  background-size: contain;
-  background-repeat: no-repeat;
-  background-position: center;
-  border: 1px solid var(--stroke);
-  border-radius: 8px;
-  overflow: hidden;
+  overflow: visible;
+  background: none;
+  border: none;
   box-sizing: border-box;
 }
 
 .id-preview-content #idCardDisplay {
+  width: 100%;
+  height: 100%;
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 100%;
-  height: 100%;
   overflow: visible;
   min-width: 0;
 }
 
 .id-preview-content .id-card {
-  position: relative;
   width: 100%;
-  max-width: 100%;
-  max-height: 100%;
-  height: auto;
-  aspect-ratio: 2 / 3;
-  box-shadow: none;
+  height: 100%;
+  position: relative;
+  overflow: hidden;
   border: none;
   background: transparent;
-  overflow: hidden;
+  box-shadow: none;
 }
 
 .id-preview-content .id-card-base {
@@ -3203,25 +3283,28 @@ body.dark-mode .scan-register-btn:hover {
   z-index: 0;
 }
 
+.id-preview-content .id-card-base img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
 .id-preview-content .id-card-content {
   position: absolute;
   inset: 0;
   z-index: 1;
   padding: 0;
   box-sizing: border-box;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
 }
 
-
+/* Photo - scales with card, same as student display */
 .id-preview-content .id-card-photo {
   position: absolute;
-  left: 5.27%;
-  top: 19.53%;
-  width: clamp(30%, 42.48%, 60%);
-  height: clamp(25%, 37.24%, 55%);
+  left:11%;
+  top: 22%;
+  width: 37.4%;
+  height: 36%;
   background: #ffffff00;
   border-radius: 4px;
   overflow: hidden;
@@ -3232,14 +3315,11 @@ body.dark-mode .scan-register-btn:hover {
   justify-content: center;
 }
 
-
 .id-preview-content .id-card-photo img {
   display: block;
-  width: 70%;
+  width: 100%;
   height: 100%;
-  max-width: 100%;
-  max-height: 100%;
-  object-fit: contain;
+  object-fit: cover;
   object-position: center;
 }
 
@@ -3264,7 +3344,7 @@ body.dark-mode .scan-register-btn:hover {
 .id-preview-content .id-card-department {
   position: absolute;
   left: 5%;
-  top: 68%;
+  top: 65%;
   width: 90%;
   height: 5%;
   font-size: clamp(11px, 2vw, 14px);
