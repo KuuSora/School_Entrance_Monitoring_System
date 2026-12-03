@@ -3,6 +3,10 @@ require_once __DIR__ . '/../system/db.php';
 require_once __DIR__ . '/../system/auth.php';
 require_admin_session();
 
+// Ensure resolved column exists
+// // @$mysqli->query("ALTER TABLE scans ADD COLUMN resolved TINYINT(1) NOT NULL DEFAULT 0");
+// @$mysqli->query("ALTER TABLE scans ADD COLUMN resolved_at TIMESTAMP NULL DEFAULT NULL");
+
 function get_reset_hour(mysqli $mysqli): int {
     $resetHour = 0;
     $resSetting = $mysqli->query("SELECT setting_value FROM settings WHERE setting_key = 'daily_reset_hour' LIMIT 1");
@@ -50,6 +54,7 @@ function grouped_report_rows(array $rows): array {
                 'name' => (string) ($row['name'] ?? 'New User'),
                 'role' => (string) ($row['role'] ?? 'unknown'),
                 'department' => (string) ($row['department'] ?? ''),
+                'section' => (string) ($row['section'] ?? ''),
                 'uid' => $uid,
                 'in_times' => [],
                 'out_times' => [],
@@ -158,14 +163,22 @@ $dateFromValue = isset($_GET['date_from']) ? trim($_GET['date_from']) : $dateVal
 $dateToValue = isset($_GET['date_to']) ? trim($_GET['date_to']) : $dateFromValue;
 $format = isset($_GET['format']) ? strtolower(trim($_GET['format'])) : 'print';
 $isPreview = isset($_GET['preview']) && (int) $_GET['preview'] === 1;
+$sortByAdmin = isset($_GET['sort_by_admin']) && (int) $_GET['sort_by_admin'] === 1;
+$allTime = $sortByAdmin && isset($_GET['all_time']) && (int) $_GET['all_time'] === 1;
 if (!in_array($format, ['print', 'csv', 'xls'], true)) {
     $format = 'print';
 }
 $adminUidFilter = isset($_GET['admin_uid']) ? trim($_GET['admin_uid']) : '';
 $departmentFilter = isset($_GET['department']) ? trim($_GET['department']) : '';
+$sectionFilter = isset($_GET['section']) ? trim($_GET['section']) : '';
 $roleFilter = isset($_GET['role']) ? strtolower(trim($_GET['role'])) : '';
 $personNameFilter = isset($_GET['person_name']) ? trim($_GET['person_name']) : '';
-$suspiciousOnly = isset($_GET['suspicious']) && (int) $_GET['suspicious'] === 1;
+$reviewFilter = isset($_GET['review'])
+    ? strtolower(trim($_GET['review']))
+    : ((isset($_GET['suspicious']) && (int) $_GET['suspicious'] === 1) ? 'suspicious' : 'all');
+if (!in_array($reviewFilter, ['all', 'suspicious', 'pending', 'handled'], true)) {
+    $reviewFilter = 'all';
+}
 
 $resetHour = get_reset_hour($mysqli);
 $dateFrom = DateTime::createFromFormat('!Y-m-d', $dateFromValue ?: date('Y-m-d'));
@@ -184,13 +197,21 @@ $dayEndStr = $rangeEnd->format('Y-m-d H:i:s');
 $reportLabel = $dateFrom->format('Y-m-d') === $dateTo->format('Y-m-d')
     ? $dateFrom->format('Y-m-d')
     : $dateFrom->format('Y-m-d') . ' to ' . $dateTo->format('Y-m-d');
+if ($allTime) {
+    $reportLabel = 'All available dates';
+}
 
-$whereParts = ["s.created_at >= '{$dayStartStr}'", "s.created_at < '{$dayEndStr}'"];
+$whereParts = $allTime ? [] : ["s.created_at >= '{$dayStartStr}'", "s.created_at < '{$dayEndStr}'"];
 if ($adminUidFilter !== '') {
     $whereParts[] = "s.admin_uid = '" . $mysqli->real_escape_string($adminUidFilter) . "'";
+} elseif ($sortByAdmin) {
+    $whereParts[] = '1 = 0';
 }
 if ($departmentFilter !== '') {
     $whereParts[] = "COALESCE(p.department, '') LIKE '%" . $mysqli->real_escape_string($departmentFilter) . "%'";
+}
+if ($sectionFilter !== '') {
+    $whereParts[] = "COALESCE(p.section, '') = '" . $mysqli->real_escape_string($sectionFilter) . "'";
 }
 if (in_array($roleFilter, ['student', 'faculty', 'staff', 'visitor', 'admin'], true)) {
     $whereParts[] = "p.role = '" . $mysqli->real_escape_string($roleFilter) . "'";
@@ -198,8 +219,13 @@ if (in_array($roleFilter, ['student', 'faculty', 'staff', 'visitor', 'admin'], t
 if ($personNameFilter !== '') {
     $whereParts[] = "COALESCE(p.name, 'New User') LIKE '%" . $mysqli->real_escape_string($personNameFilter) . "%'";
 }
-if ($suspiciousOnly) {
+if ($reviewFilter !== 'all') {
     $whereParts[] = 'ss.cur_id IS NOT NULL';
+    if ($reviewFilter === 'pending') {
+        $whereParts[] = 's.resolved = 0';
+    } elseif ($reviewFilter === 'handled') {
+        $whereParts[] = 's.resolved = 1';
+    }
 }
 $whereClause = 'WHERE ' . implode(' AND ', $whereParts);
 
@@ -207,15 +233,16 @@ $sql = "SELECT s.id, s.uid, s.direction, s.created_at, s.admin_uid,
                COALESCE(p.name, 'New User') AS name,
                COALESCE(p.role, 'unknown') AS role,
                COALESCE(p.department, '') AS department,
+               COALESCE(p.section, '') AS section,
                COALESCE(a.name, '') AS admin_name,
                CASE WHEN ss.cur_id IS NULL THEN 0 ELSE 1 END AS suspicious
         FROM scans s
         LEFT JOIN (
-            SELECT uid, name, 'student' AS role, NULL AS department FROM students
-            UNION ALL SELECT uid, name, 'faculty' AS role, department FROM faculty
-            UNION ALL SELECT uid, name, 'staff' AS role, department FROM staff
-            UNION ALL SELECT uid, name, 'visitor' AS role, NULL AS department FROM visitors
-            UNION ALL SELECT uid, name, 'admin' AS role, NULL AS department FROM admins
+            SELECT uid, name, 'student' AS role, NULL AS department, section FROM students
+            UNION ALL SELECT uid, name, 'faculty' AS role, department, NULL AS section FROM faculty
+            UNION ALL SELECT uid, name, 'staff' AS role, department, NULL AS section FROM staff
+            UNION ALL SELECT uid, name, 'visitor' AS role, NULL AS department, NULL AS section FROM visitors
+            UNION ALL SELECT uid, name, 'admin' AS role, NULL AS department, NULL AS section FROM admins
         ) p ON s.uid = p.uid
         LEFT JOIN admins a ON s.admin_uid = a.uid
         LEFT JOIN (
@@ -238,15 +265,29 @@ if ($result) {
     $result->free();
 }
 
+$adminReportLabel = $adminUidFilter;
+if ($sortByAdmin && $adminUidFilter !== '') {
+    foreach ($rows as $row) {
+        if ($row['admin_name'] !== '') {
+            $adminReportLabel = (string) $row['admin_name'];
+            break;
+        }
+    }
+}
+
 $summary = report_summary($rows);
-$downloadNameBase = 'daily_scan_log_' . $dateFrom->format('Y-m-d') . '_to_' . $dateTo->format('Y-m-d');
+$downloadNameBase = $allTime
+    ? 'admin_scan_history'
+    : 'daily_scan_log_' . $dateFrom->format('Y-m-d') . '_to_' . $dateTo->format('Y-m-d');
 $groupedRows = grouped_report_rows($rows);
 
 $rowsByDay = [];
-$cursor = clone $dateFrom;
-while ($cursor <= $dateTo) {
-    $rowsByDay[$cursor->format('Y-m-d')] = [];
-    $cursor->modify('+1 day');
+if (!$allTime) {
+    $cursor = clone $dateFrom;
+    while ($cursor <= $dateTo) {
+        $rowsByDay[$cursor->format('Y-m-d')] = [];
+        $cursor->modify('+1 day');
+    }
 }
 foreach ($rows as $row) {
     $timestamp = strtotime((string) ($row['created_at'] ?? ''));
@@ -259,10 +300,17 @@ foreach ($rows as $row) {
         $reportDay->modify('-1 day');
     }
     $dayKey = $reportDay->format('Y-m-d');
+    if ($allTime && !isset($rowsByDay[$dayKey])) {
+        $rowsByDay[$dayKey] = [];
+    }
     if (isset($rowsByDay[$dayKey])) {
         $rowsByDay[$dayKey][] = $row;
     }
 }
+if ($allTime && $rowsByDay === []) {
+    $rowsByDay['No records'] = [];
+}
+ksort($rowsByDay);
 
 if ($format === 'csv') {
     header('Content-Type: text/csv; charset=utf-8');
@@ -275,12 +323,13 @@ if ($format === 'csv') {
     fputcsv($output, ['Suspicious', $summary['suspicious']]);
     fputcsv($output, ['Unregistered', $summary['unregistered']]);
     fputcsv($output, []);
-    fputcsv($output, ['Name', 'Role', 'Department', 'UID', 'First IN', 'Last OUT', 'Sessions (IN - OUT)', 'Total Time Inside', 'IN Count', 'OUT Count', 'Total Scans', 'Suspicious', 'Admin(s)']);
+    fputcsv($output, ['Name', 'Role', 'Department', 'Section', 'UID', 'First IN', 'Last OUT', 'Sessions (IN - OUT)', 'Total Time Inside', 'IN Count', 'OUT Count', 'Total Scans', 'Suspicious', 'Admin(s)']);
     foreach ($groupedRows as $row) {
         fputcsv($output, [
             $row['name'],
             $row['role'],
             $row['department'],
+            $row['section'],
             $row['uid'],
             $row['first_in'],
             $row['last_out'],
@@ -317,17 +366,17 @@ if ($format === 'xls') {
         foreach ([150, 70, 120, 105, 130, 130, 260, 110, 70, 70, 80, 85, 150, 90] as $width) {
             echo '<Column ss:Width="' . $width . '"/>';
         }
-        echo '<Row ss:AutoFitHeight="0" ss:Height="24"><Cell ss:MergeAcross="12" ss:StyleID="Title"><Data ss:Type="String">Daily Attendance Summary - ' . xml_value($dayKey) . '</Data></Cell></Row>';
+        echo '<Row ss:AutoFitHeight="0" ss:Height="24"><Cell ss:MergeAcross="13" ss:StyleID="Title"><Data ss:Type="String">Daily Attendance Summary - ' . xml_value($dayKey) . '</Data></Cell></Row>';
         echo '<Row><Cell ss:StyleID="SummaryLabel"><Data ss:Type="String">Total scans</Data></Cell><Cell ss:StyleID="SummaryValue"><Data ss:Type="Number">' . $daySummary['total'] . '</Data></Cell><Cell ss:StyleID="SummaryLabel"><Data ss:Type="String">Overall IN</Data></Cell><Cell ss:StyleID="SummaryValue"><Data ss:Type="Number">' . $daySummary['in'] . '</Data></Cell><Cell ss:StyleID="SummaryLabel"><Data ss:Type="String">Overall OUT</Data></Cell><Cell ss:StyleID="SummaryValue"><Data ss:Type="Number">' . $daySummary['out'] . '</Data></Cell><Cell ss:StyleID="SummaryLabel"><Data ss:Type="String">People</Data></Cell><Cell ss:StyleID="SummaryValue"><Data ss:Type="Number">' . count($dayGroupedRows) . '</Data></Cell><Cell ss:StyleID="SummaryLabel"><Data ss:Type="String">Suspicious</Data></Cell><Cell ss:StyleID="SummaryValue"><Data ss:Type="Number">' . $daySummary['suspicious'] . '</Data></Cell><Cell ss:StyleID="SummaryLabel"><Data ss:Type="String">Unregistered</Data></Cell><Cell ss:StyleID="SummaryValue"><Data ss:Type="Number">' . $daySummary['unregistered'] . '</Data></Cell><Cell ss:StyleID="SummaryLabel"><Data ss:Type="String">Reset hour</Data></Cell><Cell ss:StyleID="SummaryValue"><Data ss:Type="String">' . (int) $resetHour . ':00</Data></Cell></Row>';
-        echo '<Row><Cell ss:MergeAcross="12" ss:StyleID="Wrap"><Data ss:Type="String">One row per person. Sessions are paired in chronological order; unmatched scans are identified.</Data></Cell></Row>';
+        echo '<Row><Cell ss:MergeAcross="13" ss:StyleID="Wrap"><Data ss:Type="String">One row per person. Sessions are paired in chronological order; unmatched scans are identified.</Data></Cell></Row>';
         echo '<Row ss:StyleID="Header">';
-        foreach (['Name', 'Role', 'Department', 'UID', 'First IN', 'Last OUT', 'Sessions (IN - OUT)', 'Total Time Inside', 'IN Count', 'OUT Count', 'Total Scans', 'Suspicious', 'Admin(s)'] as $heading) {
+        foreach (['Name', 'Role', 'Department', 'Section', 'UID', 'First IN', 'Last OUT', 'Sessions (IN - OUT)', 'Total Time Inside', 'IN Count', 'OUT Count', 'Total Scans', 'Suspicious', 'Admin(s)'] as $heading) {
             echo '<Cell><Data ss:Type="String">' . xml_value($heading) . '</Data></Cell>';
         }
         echo '</Row>';
         foreach ($dayGroupedRows as $row) {
             echo '<Row>';
-            foreach ([(string) $row['name'], (string) $row['role'], (string) $row['department'], (string) $row['uid'], (string) $row['first_in'], (string) $row['last_out'], (string) $row['sessions'], (string) $row['total_duration']] as $value) {
+            foreach ([(string) $row['name'], (string) $row['role'], (string) $row['department'], (string) $row['section'], (string) $row['uid'], (string) $row['first_in'], (string) $row['last_out'], (string) $row['sessions'], (string) $row['total_duration']] as $value) {
                 echo '<Cell ss:StyleID="Wrap"><Data ss:Type="String">' . xml_value($value) . '</Data></Cell>';
             }
             foreach ([(int) $row['in_count'], (int) $row['out_count'], (int) $row['scan_count']] as $value) {
@@ -504,14 +553,17 @@ header('Content-Type: text/html; charset=utf-8');
   <div class="report">
     <div class="report-header">
       <div>
-        <h1 class="report-title">Daily Scan Log</h1>
-        <div class="report-subtitle">Date: <?php echo h($reportLabel); ?> &middot; Reset hour: <?php echo (int) $resetHour; ?>:00</div>
+        <h1 class="report-title"><?php echo $sortByAdmin ? 'Admin Scan History' : 'Daily Scan Log'; ?></h1>
+        <div class="report-subtitle">
+          Date: <?php echo h($reportLabel); ?> &middot; Reset hour: <?php echo (int) $resetHour; ?>:00
+          <?php if ($sortByAdmin): ?> &middot; Admin: <?php echo h($adminReportLabel !== '' ? $adminReportLabel : 'Select an admin'); ?><?php endif; ?>
+        </div>
       </div>
       <?php if (!$isPreview): ?>
       <div class="report-actions">
         <button class="btn primary" onclick="window.print()">Print</button>
-        <a class="btn" href="?date_from=<?php echo urlencode($dateFrom->format('Y-m-d')); ?>&date_to=<?php echo urlencode($dateTo->format('Y-m-d')); ?>&format=csv<?php echo $adminUidFilter !== '' ? '&admin_uid=' . urlencode($adminUidFilter) : ''; ?><?php echo $suspiciousOnly ? '&suspicious=1' : ''; ?>">Download CSV</a>
-        <a class="btn" href="?date_from=<?php echo urlencode($dateFrom->format('Y-m-d')); ?>&date_to=<?php echo urlencode($dateTo->format('Y-m-d')); ?>&format=xls<?php echo $adminUidFilter !== '' ? '&admin_uid=' . urlencode($adminUidFilter) : ''; ?><?php echo $suspiciousOnly ? '&suspicious=1' : ''; ?>">Download Excel</a>
+        <a class="btn" href="?date_from=<?php echo urlencode($dateFrom->format('Y-m-d')); ?>&date_to=<?php echo urlencode($dateTo->format('Y-m-d')); ?>&format=csv<?php echo $adminUidFilter !== '' ? '&admin_uid=' . urlencode($adminUidFilter) : ''; ?><?php echo $sortByAdmin ? '&sort_by_admin=1' : ''; ?><?php echo $allTime ? '&all_time=1' : ''; ?><?php echo $departmentFilter !== '' ? '&department=' . urlencode($departmentFilter) : ''; ?><?php echo $roleFilter !== '' ? '&role=' . urlencode($roleFilter) : ''; ?><?php echo $sectionFilter !== '' ? '&section=' . urlencode($sectionFilter) : ''; ?><?php echo $personNameFilter !== '' ? '&person_name=' . urlencode($personNameFilter) : ''; ?><?php echo $reviewFilter !== 'all' ? '&review=' . urlencode($reviewFilter) : ''; ?>">Download CSV</a>
+        <a class="btn" href="?date_from=<?php echo urlencode($dateFrom->format('Y-m-d')); ?>&date_to=<?php echo urlencode($dateTo->format('Y-m-d')); ?>&format=xls<?php echo $adminUidFilter !== '' ? '&admin_uid=' . urlencode($adminUidFilter) : ''; ?><?php echo $sortByAdmin ? '&sort_by_admin=1' : ''; ?><?php echo $allTime ? '&all_time=1' : ''; ?><?php echo $departmentFilter !== '' ? '&department=' . urlencode($departmentFilter) : ''; ?><?php echo $roleFilter !== '' ? '&role=' . urlencode($roleFilter) : ''; ?><?php echo $sectionFilter !== '' ? '&section=' . urlencode($sectionFilter) : ''; ?><?php echo $personNameFilter !== '' ? '&person_name=' . urlencode($personNameFilter) : ''; ?><?php echo $reviewFilter !== 'all' ? '&review=' . urlencode($reviewFilter) : ''; ?>">Download Excel</a>
       </div>
       <?php endif; ?>
     </div>
@@ -531,6 +583,7 @@ header('Content-Type: text/html; charset=utf-8');
             <th>ID</th>
             <th>Name</th>
             <th>Role</th>
+            <th>Section</th>
             <th>Direction</th>
             <th>UID</th>
             <th>Admin</th>
@@ -540,7 +593,7 @@ header('Content-Type: text/html; charset=utf-8');
         </thead>
         <tbody>
           <?php if (count($rows) === 0): ?>
-            <tr><td colspan="8" class="report-empty">No scan entries match the selected filters.</td></tr>
+            <tr><td colspan="9" class="report-empty"><?php echo $sortByAdmin && $adminUidFilter === '' ? 'Select an admin in the Sort by Admin card to view its scan history.' : 'No scan entries match the selected filters.'; ?></td></tr>
           <?php else: ?>
             <?php foreach ($rows as $row): ?>
               <?php $adminDisplay = $row['admin_name'] !== '' ? $row['admin_name'] : ($row['admin_uid'] ?: ''); ?>
@@ -548,6 +601,7 @@ header('Content-Type: text/html; charset=utf-8');
                 <td><?php echo h((string) $row['id']); ?></td>
                 <td><?php echo h((string) $row['name']); ?></td>
                 <td><?php echo h((string) $row['role']); ?></td>
+                <td><?php echo h((string) $row['section']); ?></td>
                 <td><span class="chip <?php echo strtoupper((string) $row['direction']) === 'OUT' ? 'out' : ''; ?>"><?php echo h((string) $row['direction']); ?></span></td>
                 <td><?php echo h((string) $row['uid']); ?></td>
                 <td><?php echo h((string) $adminDisplay); ?></td>

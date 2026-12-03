@@ -64,8 +64,6 @@ MFRC522 mfrc522In(SS_PIN_IN, RST_PIN_IN);
 MFRC522 mfrc522Out(SS_PIN_OUT, RST_PIN_OUT);
 HardwareSerial sim900a(2);
 
-bool readModemResponse(const char* command, String& response, unsigned long timeoutMs);
-
 bool networkReady() {
   return WiFi.status() == WL_CONNECTED;
 }
@@ -184,16 +182,6 @@ void handleSerialCommands() {
     return;
   }
 
-  if (line == "RUN_DIAGNOSTICS") {
-    runDiagnostics();
-    return;
-  }
-
-  if (line == "RUN_OUTPUT_TEST") {
-    runOutputTest();
-    return;
-  }
-
   if (line == "GET_TARGET") {
     Serial.print("API root: "); Serial.println(serverTarget);
     return;
@@ -207,72 +195,7 @@ void handleSerialCommands() {
     return;
   }
 
-  Serial.println("Unknown command. Use RUN_DIAGNOSTICS, RUN_OUTPUT_TEST, GET_URL, GET_TARGET, SET_URL <url>, SET_PATH <path>, or RESET_URL");
-}
-
-void runOutputTest() {
-  Serial.println("[DIAG] Output test starting. WARNING: relays will remain locked.");
-  lockAll();
-  Serial.println("[RELAY] M1=HIGH (locked), M2=HIGH (locked). No unlock pulse was sent.");
-  tone(BUZZER_PIN, BUZZER_FREQUENCY, 250);
-  delay(300);
-  noTone(BUZZER_PIN);
-  Serial.println("[BUZZER] Tone sent for 250 ms (check audibly).");
-  Serial.println("[DIAG] Output test complete.");
-}
-
-void runDiagnostics() {
-  Serial.println();
-  Serial.println("=== HARDWARE DIAGNOSTICS (DUAL SCANNER) ===");
-  Serial.println("[INFO] A GPIO output cannot detect a disconnected wire without loopback.");
-  Serial.println("[PIN] SPI SCK=18, MOSI=23, MISO=19");
-  Serial.println("[PIN] IN SS=5, RST=17; OUT SS=25, RST=27");
-  Serial.println("[PIN] RELAY_M1=21, RELAY_M2=26, BUZZER=14, SIM900A_RX=34, SIM900A_TX=13");
-
-  pinMode(SS_PIN_IN, OUTPUT);
-  pinMode(SS_PIN_OUT, OUTPUT);
-  digitalWrite(SS_PIN_IN, HIGH);
-  digitalWrite(SS_PIN_OUT, HIGH);
-  pinMode(RST_PIN_IN, OUTPUT);
-  pinMode(RST_PIN_OUT, OUTPUT);
-  digitalWrite(RST_PIN_IN, LOW);
-  digitalWrite(RST_PIN_OUT, LOW);
-  delay(5);
-  digitalWrite(RST_PIN_IN, HIGH);
-  digitalWrite(RST_PIN_OUT, HIGH);
-  delay(50);
-  SPI.begin();
-  mfrc522In.PCD_Init();
-  mfrc522Out.PCD_Init();
-  byte inVersion = mfrc522In.PCD_ReadRegister(MFRC522::VersionReg);
-  byte outVersion = mfrc522Out.PCD_ReadRegister(MFRC522::VersionReg);
-  Serial.print("[RC522 IN] Version register: 0x");
-  Serial.println(inVersion, HEX);
-  Serial.println((inVersion == 0x00 || inVersion == 0xFF)
-    ? "[RC522 IN] FAIL - check power, GND, SPI, SS=5, RST=17"
-    : "[RC522 IN] PASS - SPI communication detected");
-  Serial.print("[RC522 OUT] Version register: 0x");
-  Serial.println(outVersion, HEX);
-  Serial.println((outVersion == 0x00 || outVersion == 0xFF)
-    ? "[RC522 OUT] FAIL - check power, GND, SPI, SS=25, RST=27"
-    : "[RC522 OUT] PASS - SPI communication detected");
-
-  Serial.print("[WIFI] ");
-  Serial.println(networkReady() ? "PASS - connected" : "FAIL - not connected");
-  if (networkReady()) {
-    debugPrintWifiInfo();
-    Serial.print("[API] Endpoint: ");
-    Serial.println(buildEndpointUrl(SUBFOLDER_SCANS, "log_scan.php"));
-  }
-
-  String modemResponse;
-  bool modemOk = readModemResponse("AT", modemResponse, 1500);
-  Serial.print("[SIM900A] ");
-  Serial.println(modemOk
-    ? "PASS - modem replied OK"
-    : "FAIL - no OK response; check power, GND, RX/TX crossing");
-  Serial.println("[RELAY] PASS (software lock state only). Use RUN_OUTPUT_TEST and verify both relay modules stay locked.");
-  Serial.println("=== DIAGNOSTICS COMPLETE ===");
+  Serial.println("Unknown command. Use GET_URL, GET_TARGET, SET_URL <url>, SET_PATH <path>, or RESET_URL");
 }
 
 String uidToString(MFRC522::Uid* uid) {

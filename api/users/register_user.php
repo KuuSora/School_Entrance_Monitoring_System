@@ -20,9 +20,6 @@ function insertOrUpdateRole(mysqli $mysqli, string $table, array $baseColumns, a
     $updateParts = [];
 
     foreach ($updatableColumns as $column) {
-        if ($column === 'photo' && empty($baseValues[$column])) {
-            continue;
-        }
         $updateParts[] = "`{$column}` = VALUES(`{$column}`)";
     }
 
@@ -160,6 +157,11 @@ if ($role === 'student') {
     if ($studentId === '') {
         http_response_code(400);
         echo json_encode(['ok' => false, 'error' => 'Missing student_id for student']);
+        exit;
+    }
+    if ($section === '') {
+        http_response_code(400);
+        echo json_encode(['ok' => false, 'error' => 'Missing section for student']);
         exit;
     }
     $hasEmail = tableHasColumn($mysqli, 'students', 'email');

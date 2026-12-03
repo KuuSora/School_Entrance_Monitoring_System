@@ -1,0 +1,6 @@
+<br />
+<b>Fatal error</b>:  Uncaught mysqli_sql_exception: Duplicate column name 'resolved' in C:\xampp\htdocs\server\School_Entrance_Monitoring_System\api\scans\get_suspicious.php:8
+Stack trace:
+#0 C:\xampp\htdocs\server\School_Entrance_Monitoring_System\api\scans\get_suspicious.php(8): mysqli-&gt;query('ALTER TABLE sca...')
+#1 {main}
+  thrown in <b>C:\xampp\htdocs\server\School_Entrance_Monitoring_System\api\scans\get_suspicious.php</b> on line <b>8</b><br />

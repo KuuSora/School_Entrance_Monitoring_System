@@ -50,6 +50,8 @@ CREATE TABLE IF NOT EXISTS sections (
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
+INSERT IGNORE INTO sections (name) VALUES ('A'), ('B'), ('C');
+
 CREATE TABLE IF NOT EXISTS departments (
   id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
   name VARCHAR(128) NOT NULL UNIQUE,
@@ -68,7 +70,13 @@ CREATE TABLE IF NOT EXISTS scans (
   direction VARCHAR(8) NOT NULL,
   admin_uid VARCHAR(64) NULL,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (id)
+  resolved TINYINT(1) NOT NULL DEFAULT 0,
+  resolved_at TIMESTAMP NULL DEFAULT NULL,
+  resolution_note TEXT NULL,
+  PRIMARY KEY (id),
+  INDEX idx_scans_created_at_uid (created_at, uid),
+  INDEX idx_scans_uid_id (uid, id),
+  INDEX idx_scans_admin_uid_id (admin_uid, id)
 );
   CREATE TABLE IF NOT EXISTS admin_uid_rejections (
     id INT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -92,6 +100,12 @@ ALTER TABLE students ADD COLUMN IF NOT EXISTS photo VARCHAR(255) NULL;
 ALTER TABLE faculty ADD COLUMN IF NOT EXISTS photo VARCHAR(255) NULL;
 ALTER TABLE staff ADD COLUMN IF NOT EXISTS photo VARCHAR(255) NULL;
 ALTER TABLE visitors ADD COLUMN IF NOT EXISTS photo VARCHAR(255) NULL;
+ALTER TABLE scans ADD COLUMN IF NOT EXISTS resolved TINYINT(1) NOT NULL DEFAULT 0;
+ALTER TABLE scans ADD COLUMN IF NOT EXISTS resolved_at TIMESTAMP NULL DEFAULT NULL;
+ALTER TABLE scans ADD COLUMN IF NOT EXISTS resolution_note TEXT NULL;
+ALTER TABLE scans ADD INDEX IF NOT EXISTS idx_scans_created_at_uid (created_at, uid);
+ALTER TABLE scans ADD INDEX IF NOT EXISTS idx_scans_uid_id (uid, id);
+ALTER TABLE scans ADD INDEX IF NOT EXISTS idx_scans_admin_uid_id (admin_uid, id);
 
 CREATE TABLE IF NOT EXISTS dashboard_notifications (
   id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,

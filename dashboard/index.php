@@ -16,6 +16,7 @@ $mysqli->query("CREATE TABLE IF NOT EXISTS sections (
   name VARCHAR(128) NOT NULL UNIQUE,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 )");
+$mysqli->query("INSERT IGNORE INTO sections (name) VALUES ('A'), ('B'), ('C')");
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -157,14 +158,15 @@ $mysqli->query("CREATE TABLE IF NOT EXISTS sections (
                       <th>Department</th>
                       <th>Admin</th>
                       <th>Time</th>
+                      <th>Review</th>
                     </tr>
                   </thead>
                   <tbody id="rows" data-loaded="0">
                     <!-- Loading skeleton rows shown immediately on page load -->
-                    <tr class="scan-skeleton" style="--i: 1;"><td colspan="5"><div class="skeleton-cell"><div class="skeleton-line"></div><div class="skeleton-line short"></div><div class="skeleton-line"></div><div class="skeleton-line short"></div><div class="skeleton-line"></div></div></td></tr>
-                    <tr class="scan-skeleton" style="--i: 2;"><td colspan="5"><div class="skeleton-cell"><div class="skeleton-line"></div><div class="skeleton-line short"></div><div class="skeleton-line"></div><div class="skeleton-line short"></div><div class="skeleton-line"></div></div></td></tr>
-                    <tr class="scan-skeleton" style="--i: 3;"><td colspan="5"><div class="skeleton-cell"><div class="skeleton-line"></div><div class="skeleton-line short"></div><div class="skeleton-line"></div><div class="skeleton-line short"></div><div class="skeleton-line"></div></div></td></tr>
-                    <tr class="scan-skeleton" style="--i: 4;"><td colspan="5"><div class="skeleton-cell"><div class="skeleton-line"></div><div class="skeleton-line short"></div><div class="skeleton-line"></div><div class="skeleton-line short"></div><div class="skeleton-line"></div></div></td></tr>
+                    <tr class="scan-skeleton" style="--i: 1;"><td colspan="6"><div class="skeleton-cell"><div class="skeleton-line"></div><div class="skeleton-line short"></div><div class="skeleton-line"></div><div class="skeleton-line short"></div><div class="skeleton-line"></div></div></td></tr>
+                    <tr class="scan-skeleton" style="--i: 2;"><td colspan="6"><div class="skeleton-cell"><div class="skeleton-line"></div><div class="skeleton-line short"></div><div class="skeleton-line"></div><div class="skeleton-line short"></div><div class="skeleton-line"></div></div></td></tr>
+                    <tr class="scan-skeleton" style="--i: 3;"><td colspan="6"><div class="skeleton-cell"><div class="skeleton-line"></div><div class="skeleton-line short"></div><div class="skeleton-line"></div><div class="skeleton-line short"></div><div class="skeleton-line"></div></div></td></tr>
+                    <tr class="scan-skeleton" style="--i: 4;"><td colspan="6"><div class="skeleton-cell"><div class="skeleton-line"></div><div class="skeleton-line short"></div><div class="skeleton-line"></div><div class="skeleton-line short"></div><div class="skeleton-line"></div></div></td></tr>
                   </tbody>
                 </table>
                 <button type="button" class="btn secondary" id="viewAllLogsBtn">View All Logs <span aria-hidden="true">→</span></button>
@@ -281,6 +283,33 @@ $mysqli->query("CREATE TABLE IF NOT EXISTS sections (
                 <canvas id="directionChart"></canvas>
               </div>
             </div>
+            <div class="chart-card">
+              <div class="chart-header">
+                <h3>Peak Hours Today</h3>
+                <span class="chart-sub">Busiest scan hours</span>
+              </div>
+              <div class="chart-canvas chart-tall">
+                <canvas id="peakHoursChart"></canvas>
+              </div>
+            </div>
+            <div class="chart-card">
+              <div class="chart-header">
+                <h3>Weekly Activity</h3>
+                <span class="chart-sub">Daily scan trend (last 7 days)</span>
+              </div>
+              <div class="chart-canvas">
+                <canvas id="weeklyChart"></canvas>
+              </div>
+            </div>
+            <div class="chart-card">
+              <div class="chart-header">
+                <h3>Suspicious Scans</h3>
+                <span class="chart-sub">Consecutive IN/OUT alerts</span>
+              </div>
+              <div class="chart-canvas">
+                <canvas id="suspiciousChart"></canvas>
+              </div>
+            </div>
           </div>
           <div class="status" id="chartStatus">Loading charts...</div>
         </section>
@@ -382,7 +411,7 @@ $mysqli->query("CREATE TABLE IF NOT EXISTS sections (
 
         <section class="section">
           <h1>Suspicious Scans</h1>
-          <p class="sub">Consecutive IN/IN or OUT/OUT activity for review.</p>
+          <p class="sub">Consecutive IN/IN or OUT/OUT activity for review. Select a person's name to view contact details, suspicious records, and handling status.</p>
           <div class="panel-table">
             <table>
               <thead>
@@ -394,10 +423,11 @@ $mysqli->query("CREATE TABLE IF NOT EXISTS sections (
                   <th>Admin</th>
                   <th>Prev Time</th>
                   <th>Time</th>
+                  <th>Status</th>
                 </tr>
               </thead>
               <tbody id="suspiciousRows">
-                <tr><td colspan="7">Loading suspicious activity...</td></tr>
+                <tr><td colspan="8">Loading suspicious activity...</td></tr>
               </tbody>
             </table>
           </div>
@@ -521,7 +551,7 @@ $mysqli->query("CREATE TABLE IF NOT EXISTS sections (
                 </div>
                 <div class="field role-field role-student">
                   <label for="regSection">Section</label>
-                  <select id="regSection" name="section">
+                  <select id="regSection" name="section" required>
                     <option value="">Select section</option>
                   </select>
                 </div>
@@ -602,81 +632,10 @@ $mysqli->query("CREATE TABLE IF NOT EXISTS sections (
           <div class="daily-log-heading">
             <div>
               <h1>Daily Logs</h1>
-              <p class="sub">Filter attendance by date, department, role, or individual, then preview or print the results.</p>
+              <p class="sub">Filter attendance by date, department, role, individual, or admin, then preview or print the results.</p>
             </div>
             <span class="daily-log-badge">Attendance reports</span>
           </div>
-          <section class="section admin-history-section" aria-labelledby="adminHistoryTitle">
-            <div class="admin-history-heading">
-              <div>
-                <h2 id="adminHistoryTitle">Admin History</h2>
-                <p class="sub">Search your name or admin UID, then preview and export the scans you processed.</p>
-              </div>
-            </div>
-
-            <div class="admin-history-controls">
-              <div class="field admin-history-search-field">
-                <label for="adminHistorySearch">Profile search</label>
-                <input id="adminHistorySearch" type="search" value="<?php echo htmlspecialchars($_SESSION['admin_name'] ?? '', ENT_QUOTES, 'UTF-8'); ?>" placeholder="Enter your name or admin UID" autocomplete="off" />
-              </div>
-              <button type="button" class="btn secondary compact admin-history-search-btn" id="adminHistorySearchBtn">Search</button>
-            </div>
-
-            <div id="adminHistoryStatus" class="status" role="status" aria-live="polite"></div>
-
-            <div id="adminHistoryPanel" class="admin-history-panel hidden">
-              <div class="admin-history-profile">
-                <div class="admin-history-avatar" aria-hidden="true">
-                  <span id="adminHistoryInitials">A</span>
-                </div>
-                <div class="admin-history-profile-copy">
-                  <span class="role-badge role-admin">Admin</span>
-                  <h3 id="adminHistoryName">Admin Profile</h3>
-                  <div id="adminHistoryUid" class="admin-history-uid">-</div>
-                  <button type="button" class="btn secondary compact admin-history-profile-btn" id="adminHistoryProfileBtn">View Full Profile</button>
-                </div>
-                <div class="admin-history-summary" aria-label="History summary">
-                  <div><span>Total</span><strong id="adminHistoryTotal">0</strong></div>
-                  <div><span>IN</span><strong id="adminHistoryIn">0</strong></div>
-                  <div><span>OUT</span><strong id="adminHistoryOut">0</strong></div>
-                  <div><span>Suspicious</span><strong id="adminHistorySuspicious">0</strong></div>
-                </div>
-              </div>
-
-              <div class="admin-history-range">
-                <div class="field">
-                  <label for="adminHistoryFrom">From</label>
-                  <input id="adminHistoryFrom" class="daily-report-date" type="date" />
-                </div>
-                <div class="field">
-                  <label for="adminHistoryTo">To</label>
-                  <input id="adminHistoryTo" class="daily-report-date" type="date" />
-                </div>
-                <div class="daily-report-actions admin-history-actions">
-                  <button type="button" class="btn secondary compact" id="adminHistoryPrintBtn">Print history</button>
-                </div>
-              </div>
-
-              <div class="panel-table admin-history-table-panel">
-                <table class="table-compact">
-                  <thead>
-                    <tr>
-                      <th>ID</th>
-                      <th>User</th>
-                      <th>Role</th>
-                      <th>Direction</th>
-                      <th>UID</th>
-                      <th>Status</th>
-                      <th>Time</th>
-                    </tr>
-                  </thead>
-                  <tbody id="adminHistoryRows">
-                    <tr><td colspan="7">No scans found for this date range.</td></tr>
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </section>
 
           <div class="daily-report-tools">
             <div class="daily-tools-heading">
@@ -730,6 +689,12 @@ $mysqli->query("CREATE TABLE IF NOT EXISTS sections (
                     <option value="admin">Admin</option>
                   </select>
                 </div>
+                <div class="daily-filter">
+                  <label for="dailySectionFilter">Student section</label>
+                  <select id="dailySectionFilter">
+                    <option value="">All sections</option>
+                  </select>
+                </div>
               </div>
               <div class="daily-filter-card daily-card-individual sort-method-card" data-method="individual">
                 <label class="sort-method-toggle">
@@ -741,20 +706,33 @@ $mysqli->query("CREATE TABLE IF NOT EXISTS sections (
                   <label for="dailyPersonFilter">Search name</label>
                   <input id="dailyPersonFilter" type="search" placeholder="Search name..." autocomplete="off" />
                 </div>
-                <p class="card-hint">Enter a name to show all scans for that person.</p>
+                <div class="daily-filter">
+                  <label for="dailyReviewFilter">Suspicious scan status</label>
+                  <select id="dailyReviewFilter">
+                    <option value="all">All scans</option>
+                    <option value="suspicious">Suspicious</option>
+                    <option value="pending">Needs review</option>
+                    <option value="handled">Handled</option>
+                  </select>
+                </div>
+                <p class="card-hint">Filter by review status and optionally search for an individual.</p>
               </div>
-              <div class="daily-filter">
-                <label for="dailyAdminFilter">Recorded by</label>
-                <select id="dailyAdminFilter">
-                  <option value="">All admins</option>
-                </select>
+              <div class="daily-filter-card daily-card-admin sort-method-card" data-method="admin">
+                <label class="sort-method-toggle">
+                  <input type="checkbox" id="sortMethodAdmin" />
+                  <span class="sort-method-checkmark"></span>
+                  <span class="sort-method-label">Sort by Admin</span>
+                </label>
+                <div class="daily-filter">
+                  <label for="dailyAdminFilter">Admin</label>
+                  <select id="dailyAdminFilter" data-default-uid="<?php echo htmlspecialchars((string) ($_SESSION['admin_uid'] ?? ''), ENT_QUOTES, 'UTF-8'); ?>">
+                    <option value="">Select an admin</option>
+                  </select>
+                </div>
+                <p class="card-hint">View all scans recorded under the selected admin. Clear Sort by Date to include all history.</p>
               </div>
             </div>
             <div class="daily-report-toolbar-footer">
-              <label class="daily-filter-check" for="dailySuspiciousOnly">
-                <input type="checkbox" id="dailySuspiciousOnly" />
-                <span>Only suspicious scans</span>
-              </label>
               <div class="daily-export-panel">
                 <div class="daily-export-copy">
                   <strong>Ready to export?</strong>
@@ -1059,12 +1037,132 @@ $mysqli->query("CREATE TABLE IF NOT EXISTS sections (
 
   </div>
 
+  <!-- Suspicious Scan Profile Popup -->
+  <div id="suspiciousProfileModal" class="profile-modal hidden" role="dialog" aria-modal="true" aria-labelledby="suspiciousProfileTitle">
+    <div class="profile-backdrop" data-close-suspicious-profile></div>
+    <div class="profile-panel">
+      <div class="profile-header">
+        <div class="suspicious-profile-heading">
+          <span class="suspicious-profile-eyebrow">Safety review</span>
+          <h3 id="suspiciousProfileTitle">Suspicious scan profile</h3>
+          <p>Review the person's details, scan activity, and handling status.</p>
+        </div>
+        <button type="button" class="profile-close-btn" data-close-suspicious-profile aria-label="Close profile">&times;</button>
+      </div>
+      <div class="profile-body">
+        <div class="profile-avatar-section">
+          <div class="profile-avatar" id="suspiciousProfileAvatar">
+            <img id="suspiciousProfilePhoto" class="suspicious-profile-photo hidden" src="../image/nophoto_s.png" alt="Profile photo">
+            <span id="suspiciousProfileInitials">?</span>
+          </div>
+          <div class="profile-info">
+            <h3 id="suspiciousProfileName">-</h3>
+            <div class="profile-meta">
+              <span class="profile-badge" id="suspiciousProfileRole">-</span>
+              <span id="suspiciousProfileUid">-</span>
+            </div>
+          </div>
+        </div>
+        <div class="profile-details-grid suspicious-person-details">
+          <div class="profile-detail-item">
+            <label>Contact</label>
+            <span id="suspiciousProfileContact" class="detail-value">-</span>
+          </div>
+          <div class="profile-detail-item">
+            <label>Email</label>
+            <span id="suspiciousProfileEmail" class="detail-value">-</span>
+          </div>
+          <div class="profile-detail-item">
+            <label>Student / Staff ID</label>
+            <span id="suspiciousProfileIdentifier" class="detail-value">-</span>
+          </div>
+          <div class="profile-detail-item">
+            <label>Course / Department</label>
+            <span id="suspiciousProfileDepartment" class="detail-value">-</span>
+          </div>
+        </div>
+        <div class="profile-details-grid">
+          <div class="profile-detail-item">
+            <label>Direction</label>
+            <span id="suspiciousProfileDirection" class="detail-value">-</span>
+          </div>
+          <div class="profile-detail-item">
+            <label>Scan Time</label>
+            <span id="suspiciousProfileTime" class="detail-value">-</span>
+          </div>
+          <div class="profile-detail-item">
+            <label>Previous Scan</label>
+            <span id="suspiciousProfilePrevTime" class="detail-value">-</span>
+          </div>
+          <div class="profile-detail-item">
+            <label>Recorded By</label>
+            <span id="suspiciousProfileAdmin" class="detail-value">-</span>
+          </div>
+          <div class="profile-detail-item">
+            <label>Issue</label>
+            <span id="suspiciousProfileIssue" class="detail-value">-</span>
+          </div>
+          <div class="profile-detail-item">
+            <label>Status</label>
+            <span id="suspiciousProfileStatus" class="detail-value status-badge pending">Pending</span>
+          </div>
+        </div>
+        <div class="suspicious-history-section">
+          <h4>Suspicious records for this person</h4>
+          <div class="suspicious-history-table-wrap">
+            <table class="suspicious-history-table">
+              <thead>
+                <tr><th>Scan</th><th>Direction</th><th>Time</th><th>Previous</th><th>Recorded by</th><th>Resolution note</th><th>Handling</th></tr>
+              </thead>
+              <tbody id="suspiciousProfileHistory">
+                <tr><td colspan="7">Loading records...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div class="profile-actions">
+          <button type="button" class="btn secondary" data-close-suspicious-profile>Close</button>
+          <button type="button" class="btn" id="suspiciousResolveBtn" data-resolve-btn>Mark as Handled</button>
+        </div>
+        <span class="status-pill" id="suspiciousProfileStatusMsg"></span>
+      </div>
+    </div>
+  </div>
+
+  <div id="suspiciousResolutionModal" class="profile-modal hidden" role="dialog" aria-modal="true" aria-labelledby="suspiciousResolutionTitle">
+    <div class="profile-backdrop" data-close-suspicious-resolution></div>
+    <div class="profile-panel suspicious-resolution-panel">
+      <div class="profile-header">
+        <div class="suspicious-profile-heading">
+          <span class="suspicious-profile-eyebrow">Case handling</span>
+          <h3 id="suspiciousResolutionTitle">How was this scan handled?</h3>
+          <p>Add a short note describing the reason or action taken.</p>
+        </div>
+        <button type="button" class="profile-close-btn" data-close-suspicious-resolution aria-label="Close handling form">&times;</button>
+      </div>
+      <form id="suspiciousResolutionForm">
+        <label class="suspicious-resolution-label" for="suspiciousResolutionNote">
+          Resolution note <span>Required</span>
+        </label>
+        <textarea id="suspiciousResolutionNote" name="resolution_note" rows="4" maxlength="500" required
+          placeholder="Example: Contacted the person and confirmed the scan was caused by..."></textarea>
+        <div class="suspicious-resolution-meta">
+          <span id="suspiciousResolutionStatus" role="status" aria-live="polite"></span>
+          <span><span id="suspiciousResolutionCount">0</span>/500</span>
+        </div>
+        <div class="suspicious-resolution-actions">
+          <button type="button" class="btn secondary" data-close-suspicious-resolution>Cancel</button>
+          <button type="submit" class="btn" id="suspiciousResolutionSubmit">Save and mark handled</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <script src="vendor/chart.umd.min.js"></script>
   <script>
     const rowsEl = document.getElementById('rows');
     const statusEl = document.getElementById('status');
     const adminFilterEl = document.getElementById('adminFilter');
-    const suspiciousOnlyEl = document.getElementById('suspiciousOnly');
     const weekTotalEl = document.getElementById('weekTotal');
     const weekMetaEl = document.getElementById('weekMeta');
     const monthTotalEl = document.getElementById('monthTotal');
@@ -1074,6 +1172,26 @@ $mysqli->query("CREATE TABLE IF NOT EXISTS sections (
     const insideMetaEl = document.getElementById('insideMeta');
     const suspiciousCountEl = document.getElementById('suspiciousCount');
     const suspiciousMetaEl = document.getElementById('suspiciousMeta');
+    const suspiciousProfileModalEl = document.getElementById('suspiciousProfileModal');
+    const suspiciousProfileBackdropEl = document.querySelector('#suspiciousProfileModal [data-close-suspicious-profile]');
+    const suspiciousProfileCloseBtnEl = document.querySelector('#suspiciousProfileModal .profile-close-btn');
+    const suspiciousProfileResolveBtnEl = document.getElementById('suspiciousResolveBtn');
+    const suspiciousProfileStatusMsgEl = document.getElementById('suspiciousProfileStatusMsg');
+    const suspiciousProfilePhotoEl = document.getElementById('suspiciousProfilePhoto');
+    const suspiciousProfileInitialsEl = document.getElementById('suspiciousProfileInitials');
+    const suspiciousResolutionModalEl = document.getElementById('suspiciousResolutionModal');
+    const suspiciousResolutionFormEl = document.getElementById('suspiciousResolutionForm');
+    const suspiciousResolutionNoteEl = document.getElementById('suspiciousResolutionNote');
+    const suspiciousResolutionCountEl = document.getElementById('suspiciousResolutionCount');
+    const suspiciousResolutionStatusEl = document.getElementById('suspiciousResolutionStatus');
+    const suspiciousResolutionSubmitEl = document.getElementById('suspiciousResolutionSubmit');
+    let suspiciousResolutionTriggerEl = null;
+    if (suspiciousProfilePhotoEl) {
+      suspiciousProfilePhotoEl.onerror = function() {
+        this.classList.add('hidden');
+        if (suspiciousProfileInitialsEl) suspiciousProfileInitialsEl.classList.remove('hidden');
+      };
+    }
     const chartStatusEl = document.getElementById('chartStatus');
     const profileActivityChartEl = document.getElementById('profileActivityChart');
     const profileActivitySummaryEl = document.getElementById('profileActivitySummary');
@@ -1222,11 +1340,13 @@ $mysqli->query("CREATE TABLE IF NOT EXISTS sections (
     const dailyAdminFilterEl = document.getElementById('dailyAdminFilter');
     const dailyDepartmentFilterEl = document.getElementById('dailyDepartmentFilter');
     const dailyRoleFilterEl = document.getElementById('dailyRoleFilter');
+    const dailySectionFilterEl = document.getElementById('dailySectionFilter');
     const dailyPersonFilterEl = document.getElementById('dailyPersonFilter');
     const dailySortMethodDateEl = document.getElementById('sortMethodDate');
     const dailySortMethodRoleEl = document.getElementById('sortMethodRole');
     const dailySortMethodIndividualEl = document.getElementById('sortMethodIndividual');
-    const dailySuspiciousOnlyEl = document.getElementById('dailySuspiciousOnly');
+    const dailySortMethodAdminEl = document.getElementById('sortMethodAdmin');
+    const dailyReviewFilterEl = document.getElementById('dailyReviewFilter');
     const dailyPreviewFrameEl = document.getElementById('dailyPreviewFrame');
     const dailyRangeLabelEl = document.getElementById('dailyRangeLabel');
     const dailyPreviewRangeEl = document.getElementById('dailyPreviewRange');
@@ -1237,6 +1357,8 @@ $mysqli->query("CREATE TABLE IF NOT EXISTS sections (
     let idCardRequestToken = 0;
     const registerSignalStartMs = Date.now();
     let lastScanId = 0;
+    let lastScanTableId = 0;
+    let scanListRequestVersion = 0;
     let latestScanPollInitialized = false;
     let latestScanPollBusy = false;
     const themeSwitcher = document.getElementById('themeSwitcher');
@@ -1247,6 +1369,9 @@ $mysqli->query("CREATE TABLE IF NOT EXISTS sections (
     let directionChart = null;
     let profileActivityChart = null;
     let storageChart = null;
+    let peakHoursChart = null;
+    let weeklyChart = null;
+    let suspiciousChart = null;
     let chartHistoryData = [];
     let profileRequestToken = 0;
     let activeProfileUid = '';
@@ -1335,7 +1460,13 @@ $mysqli->query("CREATE TABLE IF NOT EXISTS sections (
 
     function updateDailyRangeLabels() {
       const range = getDailyReportRange();
-      const label = range.from === range.to ? range.from : `${range.from} to ${range.to}`;
+      const allAdminHistory = dailySortMethodAdminEl
+        && dailySortMethodAdminEl.checked
+        && dailySortMethodDateEl
+        && !dailySortMethodDateEl.checked;
+      const label = allAdminHistory
+        ? 'All available dates'
+        : range.from === range.to ? range.from : `${range.from} to ${range.to}`;
       if (dailyRangeLabelEl) dailyRangeLabelEl.textContent = label;
       if (dailyPreviewRangeEl) dailyPreviewRangeEl.textContent = label;
     }
@@ -1367,19 +1498,24 @@ $mysqli->query("CREATE TABLE IF NOT EXISTS sections (
       if (dailySortMethodRoleEl && dailySortMethodRoleEl.checked) {
         const department = dailyDepartmentFilterEl ? dailyDepartmentFilterEl.value.trim() : '';
         const role = dailyRoleFilterEl ? dailyRoleFilterEl.value : '';
+        const section = dailySectionFilterEl ? dailySectionFilterEl.value : '';
         if (department) url.searchParams.set('department', department);
         if (role) url.searchParams.set('role', role);
+        if (section) url.searchParams.set('section', section);
       }
       if (dailySortMethodIndividualEl && dailySortMethodIndividualEl.checked) {
         const personName = dailyPersonFilterEl ? dailyPersonFilterEl.value.trim() : '';
         if (personName) url.searchParams.set('person_name', personName);
+        const reviewFilter = dailyReviewFilterEl ? dailyReviewFilterEl.value : 'all';
+        if (reviewFilter !== 'all') url.searchParams.set('review', reviewFilter);
       }
-      const adminUid = dailyAdminFilterEl ? dailyAdminFilterEl.value : '';
-      if (adminUid) {
-        url.searchParams.set('admin_uid', adminUid);
-      }
-      if (dailySuspiciousOnlyEl && dailySuspiciousOnlyEl.checked) {
-        url.searchParams.set('suspicious', '1');
+      if (dailySortMethodAdminEl && dailySortMethodAdminEl.checked) {
+        const adminUid = dailyAdminFilterEl ? dailyAdminFilterEl.value : '';
+        url.searchParams.set('sort_by_admin', '1');
+        if (adminUid) url.searchParams.set('admin_uid', adminUid);
+        if (dailySortMethodDateEl && !dailySortMethodDateEl.checked) {
+          url.searchParams.set('all_time', '1');
+        }
       }
 
       if (format === 'print') {
@@ -1412,19 +1548,24 @@ $mysqli->query("CREATE TABLE IF NOT EXISTS sections (
       if (dailySortMethodRoleEl && dailySortMethodRoleEl.checked) {
         const department = dailyDepartmentFilterEl ? dailyDepartmentFilterEl.value.trim() : '';
         const role = dailyRoleFilterEl ? dailyRoleFilterEl.value : '';
+        const section = dailySectionFilterEl ? dailySectionFilterEl.value : '';
         if (department) url.searchParams.set('department', department);
         if (role) url.searchParams.set('role', role);
+        if (section) url.searchParams.set('section', section);
       }
       if (dailySortMethodIndividualEl && dailySortMethodIndividualEl.checked) {
         const personName = dailyPersonFilterEl ? dailyPersonFilterEl.value.trim() : '';
         if (personName) url.searchParams.set('person_name', personName);
+        const reviewFilter = dailyReviewFilterEl ? dailyReviewFilterEl.value : 'all';
+        if (reviewFilter !== 'all') url.searchParams.set('review', reviewFilter);
       }
-      const adminUid = dailyAdminFilterEl ? dailyAdminFilterEl.value : '';
-      if (adminUid) {
-        url.searchParams.set('admin_uid', adminUid);
-      }
-      if (dailySuspiciousOnlyEl && dailySuspiciousOnlyEl.checked) {
-        url.searchParams.set('suspicious', '1');
+      if (dailySortMethodAdminEl && dailySortMethodAdminEl.checked) {
+        const adminUid = dailyAdminFilterEl ? dailyAdminFilterEl.value : '';
+        url.searchParams.set('sort_by_admin', '1');
+        if (adminUid) url.searchParams.set('admin_uid', adminUid);
+        if (dailySortMethodDateEl && !dailySortMethodDateEl.checked) {
+          url.searchParams.set('all_time', '1');
+        }
       }
       dailyPreviewFrameEl.src = url.toString();
       updateDailyRangeLabels();
@@ -1989,6 +2130,139 @@ $mysqli->query("CREATE TABLE IF NOT EXISTS sections (
       directionChart = new Chart(directionChartEl, { type: 'doughnut', data, options });
     }
 
+    function renderPeakHoursChart(peakHours) {
+      const peakHoursEl = document.getElementById('peakHoursChart');
+      if (!peakHoursEl || !window.Chart) {
+        return;
+      }
+      if (peakHoursChart) {
+        peakHoursChart.destroy();
+        peakHoursChart = null;
+      }
+
+      if (!peakHours || peakHours.length === 0) {
+        peakHoursEl.innerHTML = '<div style="display:flex;align-items:center;justify-content:center;height:100%;color:var(--ink-muted);font-size:11px;">No peak hours</div>';
+        return;
+      }
+
+      const labels = peakHours.map(item => {
+        const h = item.hour;
+        const suffix = h >= 12 ? 'PM' : 'AM';
+        const h12 = h % 12 === 0 ? 12 : h % 12;
+        return `${h12}:00 ${suffix}`;
+      });
+      const data = peakHours.map(item => item.count);
+      const colors = ['#1d4ed8', '#2563eb', '#3b82f6', '#60a5fa', '#93c5fd'];
+
+      const chartData = {
+        labels,
+        datasets: [
+          {
+            label: 'Scans',
+            data,
+            backgroundColor: colors.slice(0, labels.length),
+            borderWidth: 0
+          }
+        ]
+      };
+
+      const options = {
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { position: 'bottom', labels: { boxWidth: 10, boxHeight: 10 } },
+          tooltip: {
+            callbacks: {
+              label: (context) => `${context.label}: ${formatCount(context.parsed)} scans`
+            }
+          }
+        },
+        cutout: '62%'
+      };
+
+      peakHoursChart = new Chart(peakHoursEl, { type: 'doughnut', data: chartData, options });
+    }
+
+    function renderWeeklyChart(history) {
+      const weeklyChartEl = document.getElementById('weeklyChart');
+      if (!weeklyChartEl || !window.Chart) {
+        return;
+      }
+      if (weeklyChart) {
+        weeklyChart.destroy();
+        weeklyChart = null;
+      }
+
+      const last7 = history.slice(-7);
+      const totalIn = last7.reduce((sum, row) => sum + (row.total_in || 0), 0);
+      const totalOut = last7.reduce((sum, row) => sum + (row.total_out || 0), 0);
+
+      const chartData = {
+        labels: ['Weekly IN', 'Weekly OUT'],
+        datasets: [
+          {
+            data: [totalIn, totalOut],
+            backgroundColor: ['#1d4ed8', '#dc2626'],
+            borderWidth: 0
+          }
+        ]
+      };
+
+      const options = {
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { position: 'bottom', labels: { boxWidth: 10, boxHeight: 10 } },
+          tooltip: {
+            callbacks: {
+              label: (context) => `${context.label}: ${formatCount(context.parsed)}`
+            }
+          }
+        },
+        cutout: '62%'
+      };
+
+      weeklyChart = new Chart(weeklyChartEl, { type: 'doughnut', data: chartData, options });
+    }
+
+    function renderSuspiciousChart(stats) {
+      const suspiciousChartEl = document.getElementById('suspiciousChart');
+      if (!suspiciousChartEl || !window.Chart) {
+        return;
+      }
+      if (suspiciousChart) {
+        suspiciousChart.destroy();
+        suspiciousChart = null;
+      }
+
+      const consecutiveIn = Number(stats.alerts?.consecutive_in || 0);
+      const consecutiveOut = Number(stats.alerts?.consecutive_out || 0);
+
+      const chartData = {
+        labels: ['Consecutive IN', 'Consecutive OUT'],
+        datasets: [
+          {
+            data: [consecutiveIn, consecutiveOut],
+            backgroundColor: ['#ea580c', '#dc2626'],
+            borderWidth: 0
+          }
+        ]
+      };
+
+      const options = {
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { position: 'bottom', labels: { boxWidth: 10, boxHeight: 10 } },
+          tooltip: {
+            callbacks: {
+              label: (context) => `${context.label}: ${formatCount(context.parsed)}`
+            }
+          }
+        },
+        cutout: '62%'
+      };
+
+      suspiciousChart = new Chart(suspiciousChartEl, { type: 'doughnut', data: chartData, options });
+    }
+
     async function loadCharts() {
       if (!historyChartEl) {
         return;
@@ -2025,6 +2299,21 @@ $mysqli->query("CREATE TABLE IF NOT EXISTS sections (
         renderHistoryChart(filledHistory, mode);
         renderRoleChart(data.role_totals || {});
         renderDirectionChart(data.direction_totals || {});
+
+        try {
+          const statsRes = await fetch('../api/scans/get_stats.php', { cache: 'no-store' });
+          if (statsRes.ok) {
+            const statsData = await statsRes.json();
+            if (statsData.ok && statsData.stats) {
+              const stats = statsData.stats;
+              renderPeakHoursChart(stats.peak_hours_today || []);
+              renderWeeklyChart(filledHistory);
+              renderSuspiciousChart(stats);
+            }
+          }
+        } catch (err) {
+          console.error('Failed to load stats for charts:', err);
+        }
       } catch (err) {
         setChartStatus('Unable to load chart data');
       }
@@ -2228,6 +2517,7 @@ $mysqli->query("CREATE TABLE IF NOT EXISTS sections (
         el.classList.remove('hidden');
       });
       regStudentIdEl.required = role === 'student';
+      document.getElementById('regSection').required = role === 'student';
       regFacultyIdEl.required = role === 'faculty';
       regStaffIdEl.required = role === 'staff';
     }
@@ -2343,7 +2633,7 @@ $mysqli->query("CREATE TABLE IF NOT EXISTS sections (
         const adminUid = getPersonalAdminFilterValue();
         const url = new URL('../api/users/get_personal_activity.php', window.location.href);
         url.searchParams.set('uid', uid);
-        url.searchParams.set('limit', '200');
+        url.searchParams.set('limit', '50');
         if (adminUid) {
           url.searchParams.set('admin_uid', adminUid);
         }
@@ -2766,23 +3056,29 @@ $mysqli->query("CREATE TABLE IF NOT EXISTS sections (
         const res = await fetch('../api/scans/get_stats.php', { cache: 'no-store' });
         if (!res.ok) return;
         const data = await res.json();
-        if (!data.ok) return;
+        if (!data.ok) {
+          const el = document.getElementById('suspiciousRows');
+          if (el) el.innerHTML = '<tr><td colspan="7">Error loading suspicious scans</td></tr>';
+          console.error('loadSuspicious: API error: ' + (data.error || 'unknown'));
+          return;
+        }
         setStats(data.stats);
       } catch (err) {
         // ignore — stats will retry on next cycle
       }
     }
 
-    async function loadScans() {
+    async function loadScans(refreshAll = false) {
+      const requestVersion = refreshAll ? ++scanListRequestVersion : scanListRequestVersion;
       const adminUid = getAdminFilterValue();
-      const suspiciousOnly = suspiciousOnlyEl && suspiciousOnlyEl.checked ? 1 : 0;
+      const sinceId = refreshAll ? 0 : lastScanTableId;
       try {
         const url = new URL('../api/scans/get_scans.php', window.location.href);
         url.searchParams.set('limit', '30');
-        url.searchParams.set('since_id', lastScanId);
+        url.searchParams.set('since_id', sinceId);
         if (adminUid) url.searchParams.set('admin_uid', adminUid);
-        if (suspiciousOnly) url.searchParams.set('suspicious', '1');
         const res = await fetch(url.toString());
+        if (requestVersion !== scanListRequestVersion) return;
         if (!res.ok) {
           statusEl.textContent = `Server error ${res.status}`;
           console.error('get_scans.php returned HTTP', res.status, await res.text());
@@ -2796,6 +3092,7 @@ $mysqli->query("CREATE TABLE IF NOT EXISTS sections (
           console.error('Failed to parse JSON from get_scans.php:', e, await res.text());
           return;
         }
+        if (requestVersion !== scanListRequestVersion) return;
         if (!data.ok) {
           statusEl.textContent = 'Error loading data';
           console.error('get_scans.php responded with ok=false', data);
@@ -2807,7 +3104,7 @@ $mysqli->query("CREATE TABLE IF NOT EXISTS sections (
         data.data.forEach(row => {
           const name = row.name ? row.name : 'Unknown';
           const dir = row.direction ? row.direction : '-';
-          if (lastScanId > 0 && row.id > lastScanId && !newestScan) {
+          if (!refreshAll && lastScanTableId > 0 && Number(row.id) > lastScanTableId && !newestScan) {
             newestScan = row;
           }
           const uid = row.uid || '';
@@ -2824,6 +3121,18 @@ $mysqli->query("CREATE TABLE IF NOT EXISTS sections (
           let userDisplay = name === 'New User'
             ? `<button type="button" class="scan-register-btn" data-register-uid="${escapeHtml(uid)}" data-register-time="${escapeHtml(createdAt)}">Register</button>`
             : `<button type="button" class="scan-user-btn"${profileAttribute} title="View profile and history" aria-label="View ${escapeHtml(name)} profile">${escapeHtml(name)}</button>`;
+          const isSuspicious = Number(row.suspicious) === 1;
+          const isHandled = Number(row.resolved) === 1;
+          const resolutionNote = String(row.resolution_note || '').trim();
+          let reviewDisplay = '<span class="scan-review-empty">—</span>';
+          if (isSuspicious) {
+            const reviewStatus = isHandled ? 'Handled' : 'Needs review';
+            const statusClass = isHandled ? 'handled' : 'pending';
+            reviewDisplay = `<button type="button" class="scan-review-link ${statusClass}" data-suspicious-scan-id="${escapeHtml(row.id)}" aria-label="Open suspicious scan ${escapeHtml(row.id)} details">${reviewStatus}</button>`;
+            if (resolutionNote) {
+              reviewDisplay += `<span class="scan-review-note" title="${escapeHtml(resolutionNote)}">${escapeHtml(resolutionNote)}</span>`;
+            }
+          }
 
           // add data attributes so we can target the newest scan row for animation
           newHtml += `<tr ${trClass}${profileAttribute} data-scan-id="${escapeHtml(row.id)}" data-direction="${escapeHtml(dir)}">
@@ -2832,29 +3141,53 @@ $mysqli->query("CREATE TABLE IF NOT EXISTS sections (
             <td>${escapeHtml(deptDisplay)}</td>
             <td>${escapeHtml(adminDisplay)}</td>
             <td>${escapeHtml(createdAt)}</td>
+            <td class="scan-review-cell">${reviewDisplay}</td>
           </tr>`;
         });
 
-        // Update lastScanId to the highest ID we just loaded
+        if (data.data.length === 0) {
+          newHtml = '<tr><td class="scan-empty" colspan="6">No scans found</td></tr>';
+        }
+
         let hasNewData = false;
         if (data.data.length > 0) {
-          const maxId = Math.max(...data.data.map(r => parseInt(r.id)));
+          const maxId = Math.max(...data.data.map(r => Number(r.id) || 0));
           if (maxId > lastScanId) {
             lastScanId = maxId;
+          }
+          if (maxId > lastScanTableId) {
+            lastScanTableId = maxId;
             hasNewData = true;
           }
         }
+        lastScanTableId = Math.max(lastScanTableId, lastScanId);
 
         const isFirstLoad = rowsEl.getAttribute('data-loaded') === '0';
 
-        // Only replace table content on first load or when there's actually new data.
-        // This prevents the table from flashing empty then refilling on every poll.
-        if (isFirstLoad || hasNewData) {
+        // Keep the recent history visible while adding only newly returned scans.
+        if (isFirstLoad || hasNewData || refreshAll) {
           // Fade out before replacing
           rowsEl.style.opacity = '0';
           await new Promise(r => setTimeout(r, 150));
 
-          rowsEl.innerHTML = newHtml;
+          if (isFirstLoad || refreshAll) {
+            rowsEl.innerHTML = newHtml;
+          } else {
+            const incomingRowsContainer = document.createElement('tbody');
+            incomingRowsContainer.innerHTML = newHtml;
+            const existingIds = new Set(
+              Array.from(rowsEl.querySelectorAll('tr[data-scan-id]'), row => row.dataset.scanId)
+            );
+            rowsEl.querySelectorAll('tr:not([data-scan-id])').forEach(row => row.remove());
+            Array.from(incomingRowsContainer.querySelectorAll('tr[data-scan-id]')).reverse().forEach(row => {
+              if (existingIds.has(row.dataset.scanId)) return;
+              rowsEl.insertBefore(row, rowsEl.firstChild);
+              existingIds.add(row.dataset.scanId);
+            });
+            while (rowsEl.querySelectorAll('tr[data-scan-id]').length > 30) {
+              rowsEl.lastElementChild.remove();
+            }
+          }
           rowsEl.setAttribute('data-loaded', '1');
 
           // Fade in new content
@@ -2894,17 +3227,26 @@ $mysqli->query("CREATE TABLE IF NOT EXISTS sections (
       try {
         const res = await fetch('../api/admin/get_admins.php');
         if (!res.ok) {
+          const el = document.getElementById('suspiciousRows');
+          if (el) el.innerHTML = '<tr><td colspan="7">Error loading suspicious scans</td></tr>';
+          console.error('loadSuspicious: HTTP ' + res.status);
           return;
         }
         const data = await res.json();
-        if (!data.ok) return;
+        if (!data.ok) {
+          const el = document.getElementById('suspiciousRows');
+          if (el) el.innerHTML = '<tr><td colspan="7">Error loading suspicious scans</td></tr>';
+          console.error('loadSuspicious: API error: ' + (data.error || 'unknown'));
+          return;
+        }
         const currentValue = adminFilterEl ? adminFilterEl.value : '';
+        const currentDailyValue = dailyAdminFilterEl ? dailyAdminFilterEl.value : '';
 
         if (adminFilterEl) {
           adminFilterEl.innerHTML = '<option value="">All Admins</option>';
         }
         if (dailyAdminFilterEl) {
-          dailyAdminFilterEl.innerHTML = '<option value="">All Admins</option>';
+          dailyAdminFilterEl.innerHTML = '<option value="">Select an admin</option>';
         }
 
         data.data.forEach(a => {
@@ -2925,12 +3267,15 @@ $mysqli->query("CREATE TABLE IF NOT EXISTS sections (
         if (currentValue) {
           syncAdminFilters(currentValue);
         }
-        if (dailyAdminFilterEl && currentValue && !dailyAdminFilterEl.value) {
-          dailyAdminFilterEl.value = currentValue;
+        if (dailyAdminFilterEl) {
+          const preferredDailyValue = currentDailyValue || currentValue || dailyAdminFilterEl.dataset.defaultUid || '';
+          dailyAdminFilterEl.value = preferredDailyValue;
         }
         refreshDailyPreview();
       } catch (err) {
-        // ignore
+        const el = document.getElementById('suspiciousRows');
+        if (el) el.innerHTML = '<tr><td colspan="7">Error loading suspicious scans</td></tr>';
+        console.error('loadSuspicious error:', err);
       }
     }
 
@@ -2938,44 +3283,289 @@ $mysqli->query("CREATE TABLE IF NOT EXISTS sections (
       try {
         const adminUid = getReportAdminFilterValue();
         const url = new URL('../api/scans/get_suspicious.php', window.location.href);
-        url.searchParams.set('limit', '200');
+        url.searchParams.set('limit', '50');
         if (adminUid) url.searchParams.set('admin_uid', adminUid);
         const res = await fetch(url.toString());
         if (!res.ok) {
+          const el = document.getElementById('suspiciousRows');
+          if (el) el.innerHTML = '<tr><td colspan="8">Error loading suspicious scans</td></tr>';
+          console.error('loadSuspicious: HTTP ' + res.status);
           return;
         }
         const data = await res.json();
-        if (!data.ok) return;
+        if (!data.ok) {
+          const el = document.getElementById('suspiciousRows');
+          if (el) el.innerHTML = '<tr><td colspan="8">Error loading suspicious scans</td></tr>';
+          console.error('loadSuspicious: API error: ' + (data.error || 'unknown'));
+          return;
+        }
         if (suspiciousCountEl) {
-          suspiciousCountEl.textContent = data.data.length;
+          const pendingCount = data.data.filter(row => Number(row.resolved) !== 1).length;
+          suspiciousCountEl.textContent = pendingCount;
           if (suspiciousMetaEl) {
-            suspiciousMetaEl.textContent = data.data.length > 0 ? 'Needs review' : 'All clear';
+            suspiciousMetaEl.textContent = pendingCount > 0 ? 'Needs review' : 'All clear';
           }
         }
         const el = document.getElementById('suspiciousRows');
         if (!el) return;
         if (data.data.length === 0) {
-          el.innerHTML = '<tr><td colspan="7">No suspicious activity</td></tr>';
+          el.innerHTML = '<tr><td colspan="8">No suspicious activity</td></tr>';
           return;
         }
         let html = '';
         data.data.forEach(row => {
-          const adminDisplay = row.admin_name ? row.admin_name : (row.admin_uid ? row.admin_uid : '');
+          const adminDisplay = row.admin_name ? row.admin_name : (row.admin_uid ? row.admin_uid : '-');
           const name = row.name ? row.name : 'Unknown';
           const role = row.role ? row.role.charAt(0).toUpperCase() + row.role.slice(1) : '-';
-          html += `<tr>
-            <td>${row.id}</td>
-            <td><b>${name}</b></td>
-            <td><span class="role-badge role-${role.toLowerCase()}">${role}</span></td>
-            <td>${row.direction}</td>
-            <td><b>${adminDisplay}</b></td>
-            <td>${row.prev_created_at}</td>
-            <td>${row.created_at}</td>
+          const resolved = Number(row.resolved) === 1;
+          html += `<tr class="suspicious-row">
+            <td>${escapeHtml(row.id)}</td>
+            <td><button type="button" class="suspicious-person-link" data-scan-id="${escapeHtml(row.id)}">${escapeHtml(name)}</button></td>
+            <td><span class="role-badge role-${escapeHtml(role.toLowerCase())}">${escapeHtml(role)}</span></td>
+            <td>${escapeHtml(row.direction || '-')}</td>
+            <td>${escapeHtml(adminDisplay)}</td>
+            <td>${escapeHtml(row.prev_created_at || '-')}</td>
+            <td>${escapeHtml(row.created_at || '-')}</td>
+            <td><span class="suspicious-status-badge ${resolved ? 'resolved' : 'pending'}">${resolved ? 'Handled' : 'Pending'}</span></td>
           </tr>`;
         });
         el.innerHTML = html;
+        el.querySelectorAll('.suspicious-person-link').forEach(button => {
+          button.addEventListener('click', () => {
+            const scanId = button.dataset.scanId;
+            if (scanId) openSuspiciousProfile(scanId);
+          });
+        });
       } catch (err) {
-        // ignore
+        const el = document.getElementById('suspiciousRows');
+        if (el) el.innerHTML = '<tr><td colspan="8">Error loading suspicious scans</td></tr>';
+        console.error('loadSuspicious error:', err);
+      }
+    }
+
+    async function openSuspiciousProfile(scanId) {
+      if (!suspiciousProfileModalEl) return;
+      try {
+        const res = await fetch(`../api/scans/get_suspicious_detail.php?id=${scanId}`, { cache: 'no-store' });
+        if (!res.ok) {
+          throw new Error(`Scan detail request failed (HTTP ${res.status})`);
+        }
+        const data = await res.json();
+        if (!data.ok || !data.data) {
+          if (suspiciousProfileStatusMsgEl) suspiciousProfileStatusMsgEl.textContent = 'Unable to load scan details';
+          return;
+        }
+        const row = data.data;
+        const profile = row.profile || {};
+        const history = Array.isArray(row.history) ? row.history : [];
+        // Populate modal fields
+        const nameEl = document.getElementById('suspiciousProfileName');
+        const roleEl = document.getElementById('suspiciousProfileRole');
+        const uidEl = document.getElementById('suspiciousProfileUid');
+        const avatarEl = document.getElementById('suspiciousProfileAvatar');
+        const dirEl = document.getElementById('suspiciousProfileDirection');
+        const timeEl = document.getElementById('suspiciousProfileTime');
+        const prevEl = document.getElementById('suspiciousProfilePrevTime');
+        const adminEl = document.getElementById('suspiciousProfileAdmin');
+        const issueEl = document.getElementById('suspiciousProfileIssue');
+        const statusEl = document.getElementById('suspiciousProfileStatus');
+        const resolveBtn = document.getElementById('suspiciousResolveBtn');
+        const statusMsgEl = document.getElementById('suspiciousProfileStatusMsg');
+
+        const role = String(row.role || 'unknown');
+        const roleLabel = role.charAt(0).toUpperCase() + role.slice(1);
+        const initials = row.name ? row.name.split(' ').map(p => p[0]).join('').substring(0, 2).toUpperCase() : '?';
+
+        if (nameEl) nameEl.textContent = row.name || 'Unknown';
+        if (roleEl) { roleEl.textContent = roleLabel; roleEl.className = 'profile-badge role-' + role; }
+        if (uidEl) uidEl.textContent = row.uid || '-';
+        if (suspiciousProfileInitialsEl) suspiciousProfileInitialsEl.textContent = initials;
+        if (suspiciousProfilePhotoEl) {
+          if (profile.photo) {
+            suspiciousProfilePhotoEl.classList.remove('hidden');
+            if (suspiciousProfileInitialsEl) suspiciousProfileInitialsEl.classList.add('hidden');
+            suspiciousProfilePhotoEl.src = getProfilePhotoSrc(profile.photo);
+          } else {
+            suspiciousProfilePhotoEl.classList.add('hidden');
+            if (suspiciousProfileInitialsEl) suspiciousProfileInitialsEl.classList.remove('hidden');
+          }
+        } else if (avatarEl) {
+          avatarEl.textContent = initials;
+        }
+        const contactEl = document.getElementById('suspiciousProfileContact');
+        const emailEl = document.getElementById('suspiciousProfileEmail');
+        const identifierEl = document.getElementById('suspiciousProfileIdentifier');
+        const departmentEl = document.getElementById('suspiciousProfileDepartment');
+        if (contactEl) {
+          contactEl.innerHTML = profile.phone
+            ? `<a href="tel:${escapeHtml(profile.phone)}">${escapeHtml(profile.phone)}</a>`
+            : '-';
+        }
+        if (emailEl) {
+          emailEl.innerHTML = profile.email
+            ? `<a href="mailto:${escapeHtml(profile.email)}">${escapeHtml(profile.email)}</a>`
+            : '-';
+        }
+        const identifier = profile.student_id || profile.faculty_id || profile.staff_id || profile.purpose || '-';
+        if (identifierEl) identifierEl.textContent = identifier;
+        if (departmentEl) departmentEl.textContent = profile.course || profile.department || profile.section || '-';
+        if (dirEl) dirEl.textContent = row.direction || '-';
+        if (timeEl) timeEl.textContent = row.created_at || '-';
+        if (prevEl) prevEl.textContent = row.prev_created_at || 'N/A';
+        if (adminEl) adminEl.textContent = row.admin_name || row.admin_uid || '-';
+        if (issueEl) {
+          const dir = String(row.direction || '').toUpperCase();
+          issueEl.textContent = dir === 'IN' ? 'Consecutive IN (no matching OUT)' : 'Consecutive OUT (no matching IN)';
+        }
+        if (statusEl) {
+          statusEl.textContent = row.resolved == 1 ? 'Handled' : 'Pending review';
+          statusEl.className = 'detail-value status-badge ' + (row.resolved == 1 ? 'resolved' : 'pending');
+        }
+        if (resolveBtn) {
+          resolveBtn.disabled = row.resolved == 1;
+          resolveBtn.textContent = row.resolved == 1 ? 'Already Handled' : 'Mark as Handled';
+          resolveBtn.dataset.scanId = row.id;
+        }
+        const historyEl = document.getElementById('suspiciousProfileHistory');
+        if (historyEl) {
+          if (history.length === 0) {
+            historyEl.innerHTML = '<tr><td colspan="7">No suspicious records found</td></tr>';
+          } else {
+            historyEl.innerHTML = history.map(record => {
+              const handled = Number(record.resolved) === 1;
+              const resolutionNote = record.resolution_note
+                ? escapeHtml(record.resolution_note).replace(/\r?\n/g, '<br>')
+                : handled ? 'No note recorded' : '-';
+              const action = handled
+                ? `<span class="suspicious-status-badge resolved">Handled${record.resolved_at ? ` · ${escapeHtml(record.resolved_at)}` : ''}</span>`
+                : `<button type="button" class="btn secondary compact suspicious-handle-btn" data-scan-id="${escapeHtml(record.id)}">Mark handled</button>`;
+              return `<tr>
+                <td>${escapeHtml(record.id)}</td>
+                <td>${escapeHtml(record.direction || '-')}</td>
+                <td>${escapeHtml(record.created_at || '-')}</td>
+                <td>${escapeHtml(record.prev_created_at || '-')}</td>
+                <td>${escapeHtml(record.admin_name || record.admin_uid || '-')}</td>
+                <td class="suspicious-resolution-note">${handled ? resolutionNote : '-'}</td>
+                <td>${action}</td>
+              </tr>`;
+            }).join('');
+            historyEl.querySelectorAll('.suspicious-handle-btn').forEach(button => {
+              button.addEventListener('click', () => resolveSuspiciousScan(button.dataset.scanId));
+            });
+          }
+        }
+        if (statusMsgEl) statusMsgEl.textContent = '';
+
+        suspiciousProfileModalEl.classList.remove('hidden');
+      } catch (err) {
+        console.error('Failed to open suspicious profile:', err);
+        if (suspiciousProfileStatusMsgEl) {
+          suspiciousProfileStatusMsgEl.textContent = err instanceof Error ? err.message : 'Error loading scan details';
+        }
+      }
+    }
+
+    function closeSuspiciousProfile() {
+      if (!suspiciousProfileModalEl) return;
+      if (suspiciousResolutionModalEl && !suspiciousResolutionModalEl.classList.contains('hidden')) {
+        closeSuspiciousResolutionModal(false);
+      }
+      suspiciousProfileModalEl.classList.add('hidden');
+      suspiciousProfileModalEl.removeAttribute('aria-hidden');
+      if (suspiciousProfileStatusMsgEl) suspiciousProfileStatusMsgEl.textContent = '';
+    }
+
+    function openSuspiciousResolutionModal(scanId) {
+      if (!suspiciousResolutionModalEl || !suspiciousResolutionNoteEl || !scanId) return;
+      suspiciousResolutionTriggerEl = document.activeElement;
+      suspiciousResolutionModalEl.dataset.scanId = String(scanId);
+      suspiciousResolutionNoteEl.value = '';
+      if (suspiciousResolutionCountEl) suspiciousResolutionCountEl.textContent = '0';
+      if (suspiciousResolutionStatusEl) suspiciousResolutionStatusEl.textContent = '';
+      if (suspiciousProfileModalEl) suspiciousProfileModalEl.setAttribute('aria-hidden', 'true');
+      suspiciousResolutionModalEl.classList.remove('hidden');
+      suspiciousResolutionNoteEl.focus();
+    }
+
+    function closeSuspiciousResolutionModal(restoreFocus = true) {
+      if (!suspiciousResolutionModalEl) return;
+      suspiciousResolutionModalEl.classList.add('hidden');
+      if (suspiciousProfileModalEl) suspiciousProfileModalEl.removeAttribute('aria-hidden');
+      if (suspiciousResolutionNoteEl) suspiciousResolutionNoteEl.value = '';
+      if (suspiciousResolutionCountEl) suspiciousResolutionCountEl.textContent = '0';
+      if (suspiciousResolutionStatusEl) suspiciousResolutionStatusEl.textContent = '';
+      const trigger = suspiciousResolutionTriggerEl;
+      suspiciousResolutionTriggerEl = null;
+      if (restoreFocus && trigger && document.contains(trigger) && typeof trigger.focus === 'function') {
+        trigger.focus();
+      }
+    }
+
+    function resolveSuspiciousScan(scanId) {
+      openSuspiciousResolutionModal(scanId);
+    }
+
+    async function submitSuspiciousResolution(event) {
+      event.preventDefault();
+      if (!suspiciousResolutionModalEl || !suspiciousResolutionNoteEl || !suspiciousResolutionSubmitEl) return;
+      const scanId = Number(suspiciousResolutionModalEl.dataset.scanId);
+      const resolutionNote = suspiciousResolutionNoteEl.value.trim();
+      if (!resolutionNote) {
+        if (suspiciousResolutionStatusEl) suspiciousResolutionStatusEl.textContent = 'Enter a note before marking this scan handled.';
+        suspiciousResolutionNoteEl.focus();
+        return;
+      }
+      if (!scanId) {
+        if (suspiciousResolutionStatusEl) suspiciousResolutionStatusEl.textContent = 'The scan record could not be identified.';
+        return;
+      }
+
+      suspiciousResolutionSubmitEl.disabled = true;
+      suspiciousResolutionSubmitEl.textContent = 'Saving...';
+      if (suspiciousResolutionStatusEl) suspiciousResolutionStatusEl.textContent = 'Saving handling note...';
+      try {
+        const res = await fetch('../api/scans/resolve_suspicious.php', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ scan_id: scanId, resolution_note: resolutionNote })
+        });
+        const data = await res.json();
+        if (res.ok && data.ok) {
+          closeSuspiciousResolutionModal(false);
+          await openSuspiciousProfile(scanId);
+          if (suspiciousProfileStatusMsgEl) suspiciousProfileStatusMsgEl.textContent = 'Scan marked as handled';
+          await loadSuspicious();
+          loadStats();
+          loadSuspiciousChart();
+        } else {
+          if (suspiciousResolutionStatusEl) {
+            suspiciousResolutionStatusEl.textContent = data.error || 'Unable to save handling note.';
+          }
+        }
+      } catch (err) {
+        console.error('Failed to save suspicious scan handling note:', err);
+        if (suspiciousResolutionStatusEl) {
+          suspiciousResolutionStatusEl.textContent = 'Unable to save the note. Check your connection and try again.';
+        }
+      } finally {
+        suspiciousResolutionSubmitEl.disabled = false;
+        suspiciousResolutionSubmitEl.textContent = 'Save and mark handled';
+      }
+    }
+
+    async function loadSuspiciousChart() {
+      try {
+        const res = await fetch('../api/scans/get_stats.php', { cache: 'no-store' });
+        if (res.ok) {
+          const data = await res.json();
+          if (data.ok && data.stats) {
+            renderSuspiciousChart(data.stats);
+          }
+        }
+      } catch (err) {
+        const el = document.getElementById('suspiciousRows');
+        if (el) el.innerHTML = '<tr><td colspan="8">Error loading suspicious scans</td></tr>';
+        console.error('loadSuspicious error:', err);
       }
     }
 
@@ -3004,7 +3594,9 @@ $mysqli->query("CREATE TABLE IF NOT EXISTS sections (
           showUnregistered(signal.uid, signal.created_at || '');
         }
       } catch (err) {
-        // ignore
+        const el = document.getElementById('suspiciousRows');
+        if (el) el.innerHTML = '<tr><td colspan="7">Error loading suspicious scans</td></tr>';
+        console.error('loadSuspicious error:', err);
       }
     }
 
@@ -3031,7 +3623,9 @@ $mysqli->query("CREATE TABLE IF NOT EXISTS sections (
           loadUserDetails(signal.uid, true);
         }
       } catch (err) {
-        // ignore
+        const el = document.getElementById('suspiciousRows');
+        if (el) el.innerHTML = '<tr><td colspan="7">Error loading suspicious scans</td></tr>';
+        console.error('loadSuspicious error:', err);
       }
     }
 
@@ -3054,6 +3648,11 @@ $mysqli->query("CREATE TABLE IF NOT EXISTS sections (
 
     if (rowsEl) {
       rowsEl.addEventListener('click', (event) => {
+        const suspiciousButton = event.target.closest('[data-suspicious-scan-id]');
+        if (suspiciousButton) {
+          openSuspiciousProfile(suspiciousButton.dataset.suspiciousScanId);
+          return;
+        }
         const profileButton = event.target.closest('[data-profile-uid]');
         if (profileButton) {
           openUserProfile(profileButton.dataset.profileUid);
@@ -3214,7 +3813,9 @@ $mysqli->query("CREATE TABLE IF NOT EXISTS sections (
           personalAdminFilterEl.value = currentValue;
         }
       } catch (err) {
-        // ignore
+        const el = document.getElementById('suspiciousRows');
+        if (el) el.innerHTML = '<tr><td colspan="7">Error loading suspicious scans</td></tr>';
+        console.error('loadSuspicious error:', err);
       }
     }
 
@@ -3240,7 +3841,9 @@ $mysqli->query("CREATE TABLE IF NOT EXISTS sections (
           reportAdminFilterEl.value = currentValue;
         }
       } catch (err) {
-        // ignore
+        const el = document.getElementById('suspiciousRows');
+        if (el) el.innerHTML = '<tr><td colspan="7">Error loading suspicious scans</td></tr>';
+        console.error('loadSuspicious error:', err);
       }
     }
 
@@ -3316,14 +3919,21 @@ $mysqli->query("CREATE TABLE IF NOT EXISTS sections (
       dailyThisWeekBtnEl.addEventListener('click', setThisWeekRange);
     }
     if (dailyAdminFilterEl) {
-      dailyAdminFilterEl.addEventListener('change', refreshDailyPreview);
+      dailyAdminFilterEl.addEventListener('change', () => {
+        if (dailySortMethodAdminEl && !dailySortMethodAdminEl.checked) {
+          dailySortMethodAdminEl.checked = true;
+          const adminCard = dailySortMethodAdminEl.closest('.sort-method-card');
+          if (adminCard) adminCard.classList.add('sort-method-active');
+        }
+        refreshDailyPreview();
+      });
     }
-    [dailyDepartmentFilterEl, dailyRoleFilterEl, dailyPersonFilterEl].forEach(element => {
+    [dailyDepartmentFilterEl, dailyRoleFilterEl, dailySectionFilterEl, dailyPersonFilterEl].forEach(element => {
       if (!element) return;
       element.addEventListener('input', refreshDailyPreview);
       element.addEventListener('change', refreshDailyPreview);
     });
-    [dailySortMethodDateEl, dailySortMethodRoleEl, dailySortMethodIndividualEl].forEach(el => {
+    [dailySortMethodDateEl, dailySortMethodRoleEl, dailySortMethodIndividualEl, dailySortMethodAdminEl].forEach(el => {
       if (!el) return;
       const card = el.closest('.sort-method-card');
 
@@ -3343,8 +3953,15 @@ $mysqli->query("CREATE TABLE IF NOT EXISTS sections (
         refreshDailyPreview();
       });
     });
-    if (dailySuspiciousOnlyEl) {
-      dailySuspiciousOnlyEl.addEventListener('change', refreshDailyPreview);
+    if (dailyReviewFilterEl) {
+      dailyReviewFilterEl.addEventListener('change', () => {
+        if (dailySortMethodIndividualEl && !dailySortMethodIndividualEl.checked) {
+          dailySortMethodIndividualEl.checked = true;
+          const individualCard = dailySortMethodIndividualEl.closest('.sort-method-card');
+          if (individualCard) individualCard.classList.add('sort-method-active');
+        }
+        refreshDailyPreview();
+      });
     }
     if (dailyTodayBtnEl) {
       dailyTodayBtnEl.addEventListener('click', () => {
@@ -3357,7 +3974,7 @@ $mysqli->query("CREATE TABLE IF NOT EXISTS sections (
     if (adminFilterEl) {
       adminFilterEl.addEventListener('change', () => {
         syncAdminFilters(adminFilterEl.value);
-        loadScans();
+        loadScans(true);
         loadSuspicious();
         loadCharts();
       });
@@ -3625,6 +4242,7 @@ $mysqli->query("CREATE TABLE IF NOT EXISTS sections (
     let scanPollInterval = null;
     let statsPollInterval = null;
     let suspiciousPollInterval = null;
+    let suspiciousNotifPollInterval = null;
     let latestScanPollInterval = null;
     let registerPollInterval = null;
     let adminPollInterval = null;
@@ -3666,7 +4284,7 @@ $mysqli->query("CREATE TABLE IF NOT EXISTS sections (
         }
         if (notificationListEl) {
           notificationListEl.innerHTML = rows.length ? rows.map(row =>
-            `<div class="notification-row ${String(row.is_read) === '0' ? 'unread' : ''}" data-notification-id="${escapeHtml(row.id)}" tabindex="0" role="button">
+            `<div class="notification-row ${String(row.is_read) === '0' ? 'unread' : ''}" data-notification-id="${escapeHtml(row.id)}" data-notification-type="${escapeHtml(row.type || '')}" data-notification-ref="${escapeHtml(row.reference_id || '')}" tabindex="0" role="button">
               <strong>${escapeHtml(row.title || 'Notification')}</strong>
               <div>${escapeHtml(row.message || '')}</div>
               <small>${escapeHtml(row.created_at || '')}</small>
@@ -3708,6 +4326,13 @@ $mysqli->query("CREATE TABLE IF NOT EXISTS sections (
     if (notificationListEl) {
       notificationListEl.addEventListener('click', event => {
         const row = event.target.closest('.notification-row');
+        if (!row) return;
+        const notifType = row.dataset.notificationType || '';
+        const notifRef = row.dataset.notificationRef || '';
+        // If it's a suspicious scan notification, open profile popup
+        if (notifType === 'suspicious_scan' && notifRef) {
+          openSuspiciousProfile(notifRef);
+        }
         markNotificationRowAsRead(row);
       });
       notificationListEl.addEventListener('keydown', event => {
@@ -3725,6 +4350,40 @@ $mysqli->query("CREATE TABLE IF NOT EXISTS sections (
     });
     loadNotifications();
     setInterval(loadNotifications, 30000);
+
+    // Suspicious profile modal event listeners
+    if (suspiciousProfileBackdropEl) {
+      suspiciousProfileBackdropEl.addEventListener('click', closeSuspiciousProfile);
+    }
+    if (suspiciousProfileCloseBtnEl) {
+      suspiciousProfileCloseBtnEl.addEventListener('click', closeSuspiciousProfile);
+    }
+    if (suspiciousProfileResolveBtnEl) {
+      suspiciousProfileResolveBtnEl.addEventListener('click', () => {
+        const scanId = suspiciousProfileResolveBtnEl.dataset.scanId;
+        if (scanId) resolveSuspiciousScan(scanId);
+      });
+    }
+    document.querySelectorAll('#suspiciousResolutionModal [data-close-suspicious-resolution]').forEach(button => {
+      button.addEventListener('click', () => closeSuspiciousResolutionModal());
+    });
+    if (suspiciousResolutionFormEl) {
+      suspiciousResolutionFormEl.addEventListener('submit', submitSuspiciousResolution);
+    }
+    if (suspiciousResolutionNoteEl && suspiciousResolutionCountEl) {
+      suspiciousResolutionNoteEl.addEventListener('input', () => {
+        suspiciousResolutionCountEl.textContent = String(suspiciousResolutionNoteEl.value.length);
+      });
+    }
+    // Close on Escape key
+    document.addEventListener('keydown', (event) => {
+      if (event.key !== 'Escape') return;
+      if (suspiciousResolutionModalEl && !suspiciousResolutionModalEl.classList.contains('hidden')) {
+        closeSuspiciousResolutionModal();
+      } else if (suspiciousProfileModalEl && !suspiciousProfileModalEl.classList.contains('hidden')) {
+        closeSuspiciousProfile();
+      }
+    });
 
     // Logout handler
     const logoutBtn = document.getElementById('logoutBtn');
@@ -3869,7 +4528,9 @@ $mysqli->query("CREATE TABLE IF NOT EXISTS sections (
           }
         }
       } catch (err) {
-        // ignore
+        const el = document.getElementById('suspiciousRows');
+        if (el) el.innerHTML = '<tr><td colspan="7">Error loading suspicious scans</td></tr>';
+        console.error('loadSuspicious error:', err);
       }
 
       try {
@@ -3877,6 +4538,13 @@ $mysqli->query("CREATE TABLE IF NOT EXISTS sections (
         const data = await res.json();
         if (!data.ok || !Array.isArray(data.data)) return;
         const options = data.data.map(section => `<option value="${escapeHtml(section.name)}">${escapeHtml(section.name)}</option>`).join('');
+        const dailySectionValue = dailySectionFilterEl ? dailySectionFilterEl.value : '';
+        if (dailySectionFilterEl) {
+          dailySectionFilterEl.innerHTML = '<option value="">All sections</option>' + options;
+          if (dailySectionValue && Array.from(dailySectionFilterEl.options).some(opt => opt.value === dailySectionValue)) {
+            dailySectionFilterEl.value = dailySectionValue;
+          }
+        }
         const regSectionEl = document.getElementById('regSection');
         if (regSectionEl) {
           const currentValue = regSectionEl.value;
@@ -3886,7 +4554,9 @@ $mysqli->query("CREATE TABLE IF NOT EXISTS sections (
           }
         }
       } catch (err) {
-        // ignore
+        const el = document.getElementById('suspiciousRows');
+        if (el) el.innerHTML = '<tr><td colspan="7">Error loading suspicious scans</td></tr>';
+        console.error('loadSuspicious error:', err);
       }
     }
 
@@ -3962,26 +4632,6 @@ $mysqli->query("CREATE TABLE IF NOT EXISTS sections (
         }
       } catch (err) {
         settingSectionStatusEl.textContent = 'Add failed';
-      }
-    }
-
-    async function populateDropdowns() {
-      await populateDepartmentDropdowns();
-      try {
-        const res = await fetch('../api/system/sections.php');
-        const data = await res.json();
-        if (!data.ok || !Array.isArray(data.data)) return;
-        const options = data.data.map(section => `<option value="${escapeHtml(section.name)}">${escapeHtml(section.name)}</option>`).join('');
-        const regSectionEl = document.getElementById('regSection');
-        if (regSectionEl) {
-          const currentValue = regSectionEl.value;
-          regSectionEl.innerHTML = '<option value="">Select section</option>' + options;
-          if (currentValue && Array.from(regSectionEl.options).some(opt => opt.value === currentValue)) {
-            regSectionEl.value = currentValue;
-          }
-        }
-      } catch (err) {
-        // ignore
       }
     }
 
@@ -4174,16 +4824,30 @@ $mysqli->query("CREATE TABLE IF NOT EXISTS sections (
       });
     }
 
+    async function checkSuspiciousNotifications() {
+      try {
+        const res = await fetch('../api/admin/check_suspicious_notifications.php', { cache: 'no-store' });
+        const data = await res.json();
+        if (data.ok && data.new_notifications > 0) {
+          loadNotifications();
+        }
+      } catch (err) {
+        // ignore — will retry on next cycle
+      }
+    }
+
     function clearPollingIntervals() {
       if (scanPollInterval) clearInterval(scanPollInterval);
       if (statsPollInterval) clearInterval(statsPollInterval);
       if (suspiciousPollInterval) clearInterval(suspiciousPollInterval);
+      if (suspiciousNotifPollInterval) clearInterval(suspiciousNotifPollInterval);
       if (latestScanPollInterval) clearInterval(latestScanPollInterval);
       if (registerPollInterval) clearInterval(registerPollInterval);
       if (adminPollInterval) clearInterval(adminPollInterval);
       scanPollInterval = null;
       statsPollInterval = null;
       suspiciousPollInterval = null;
+      suspiciousNotifPollInterval = null;
       latestScanPollInterval = null;
       registerPollInterval = null;
       adminPollInterval = null;
@@ -4197,6 +4861,7 @@ $mysqli->query("CREATE TABLE IF NOT EXISTS sections (
       scanPollInterval = setInterval(loadScans, scanMs);
       statsPollInterval = setInterval(loadStats, statsMs);
       suspiciousPollInterval = setInterval(loadSuspicious, suspiciousMs);
+      suspiciousNotifPollInterval = setInterval(checkSuspiciousNotifications, suspiciousMs);
       pollLatestScan();
       latestScanPollInterval = setInterval(pollLatestScan, 1000);
       registerPollInterval = setInterval(pollRegisterSignal, 1500);
@@ -4204,6 +4869,7 @@ $mysqli->query("CREATE TABLE IF NOT EXISTS sections (
       // initial loads
       loadStats();
       loadScans();
+      checkSuspiciousNotifications();
     }
 
     // Theme switcher logic
@@ -4259,5 +4925,6 @@ $mysqli->query("CREATE TABLE IF NOT EXISTS sections (
       });
     })();
   </script>
+
 </body>
 </html>

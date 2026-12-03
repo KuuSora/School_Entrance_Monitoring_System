@@ -1126,7 +1126,6 @@ body.dark-mode .stat-meta {
 
 .chart-canvas {
   position: relative;
-  width: 70%;
   height: 280px;
   background: #ffffff;
   border: 1px solid var(--stroke);
@@ -1627,22 +1626,9 @@ body.dark-mode .daily-filter-card.sort-method-active {
 .daily-report-toolbar-footer {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 10px;
   padding-top: 2px;
-}
-
-.daily-filter-check {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--ink-muted);
-  font-size: 11px;
-}
-
-.daily-filter-check input {
-  margin: 0;
-  accent-color: var(--accent);
 }
 
 .daily-preview-card {
@@ -3488,6 +3474,67 @@ body.dark-mode .scan-register-btn:hover {
 .scans-table td.dir-in { color: #2463b8; font-weight: 600; }
 .scans-table td.dir-out { color: #dc2626; font-weight: 600; }
 
+.scans-table th:last-child,
+.scans-table td.scan-review-cell {
+  width: 16%;
+}
+
+.scan-review-cell {
+  overflow: hidden;
+}
+
+.scan-review-link {
+  display: inline-block;
+  max-width: 100%;
+  padding: 4px 7px;
+  border: 0;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.scan-review-link.pending {
+  background: #fff1d6;
+  color: #9a5b00;
+}
+
+.scan-review-link.handled {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.scan-review-note {
+  display: block;
+  overflow: hidden;
+  max-width: 180px;
+  margin-top: 3px;
+  color: #64748b;
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.scan-review-empty,
+.scan-empty {
+  color: #94a3b8;
+}
+
+body.dark-mode .scan-review-link.pending {
+  background: #594319;
+  color: #fde68a;
+}
+
+body.dark-mode .scan-review-link.handled {
+  background: #14532d;
+  color: #bbf7d0;
+}
+
+body.dark-mode .scan-review-note {
+  color: #a9c5df;
+}
+
 /* Loading skeleton rows - shown immediately on page load, no flash of empty table */
 .scan-skeleton {
   opacity: 1;
@@ -4033,5 +4080,630 @@ body.dark-mode .scan-register-btn {
 body.dark-mode .scan-register-btn:hover {
   background: #2a3f5f;
   border-color: #72c6e8;
+}
+
+/* ============================================================
+   Suspicious Scan Profile Modal
+   ============================================================ */
+#suspiciousProfileModal.profile-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-lg);
+}
+
+#suspiciousProfileModal.profile-modal.hidden {
+  display: none;
+}
+
+#suspiciousProfileModal.profile-modal:not(.hidden) {
+  display: flex;
+}
+
+#suspiciousProfileModal .profile-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.5);
+  backdrop-filter: blur(4px);
+  z-index: 1;
+  cursor: pointer;
+}
+
+#suspiciousProfileModal .profile-panel {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  max-width: 980px;
+  max-height: 90vh;
+  overflow-y: auto;
+  padding: clamp(18px, 3vw, 30px);
+  border: 1px solid var(--stroke);
+  border-radius: 22px;
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: 0 24px 70px rgba(15, 23, 42, 0.4);
+  animation: profilePopIn 0.3s cubic-bezier(0.18, 0.89, 0.32, 1.18);
+}
+
+@keyframes profilePopIn {
+  0% { opacity: 0; transform: translateY(20px) scale(0.95); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+#suspiciousProfileModal .profile-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-md);
+  padding-bottom: var(--space-lg);
+  border-bottom: 1px solid var(--stroke);
+  margin-bottom: var(--space-lg);
+}
+
+#suspiciousProfileModal .suspicious-profile-heading {
+  min-width: 0;
+}
+
+#suspiciousProfileModal .suspicious-profile-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+  color: var(--danger);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+#suspiciousProfileModal .suspicious-profile-eyebrow::before {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+  content: "";
+}
+
+#suspiciousProfileModal .profile-header h3 {
+  margin: 0;
+  color: var(--ink);
+  font-family: "Space Grotesk", system-ui, sans-serif;
+  font-size: clamp(20px, 2.4vw, 25px);
+  line-height: 1.2;
+}
+
+#suspiciousProfileModal .suspicious-profile-heading p {
+  margin: 6px 0 0;
+  color: var(--ink-muted);
+  font-size: 13px;
+}
+
+#suspiciousProfileModal .profile-close-btn {
+  padding: 0;
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--stroke);
+  border-radius: 50%;
+  background: var(--card);
+  color: var(--ink-muted);
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#suspiciousProfileModal .profile-close-btn:hover {
+  color: var(--accent);
+  border-color: var(--accent);
+  background: var(--sidebar-icon-bg);
+}
+
+#suspiciousProfileModal .profile-close-btn:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+
+#suspiciousProfileModal .profile-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-lg);
+}
+
+#suspiciousProfileModal .profile-avatar-section {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  padding: var(--space-lg);
+  border: 1px solid var(--stroke);
+  border-radius: 16px;
+  background: var(--sidebar-icon-bg);
+}
+
+#suspiciousProfileModal .profile-avatar {
+  position: relative;
+  width: 80px;
+  height: 80px;
+  flex: 0 0 80px;
+  overflow: hidden;
+  border: 3px solid var(--card);
+  border-radius: 50%;
+  background: var(--card);
+  box-shadow: 0 0 0 2px var(--danger);
+  display: grid;
+  place-items: center;
+  font-size: 32px;
+  color: var(--danger);
+  font-weight: 700;
+}
+
+#suspiciousProfileModal .suspicious-profile-photo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 50%;
+}
+
+#suspiciousProfileModal .suspicious-person-details {
+  padding: var(--space-md);
+  border: 1px solid var(--stroke);
+  border-radius: 16px;
+  background: var(--sidebar-icon-bg);
+}
+
+#suspiciousProfileModal .suspicious-person-details .profile-detail-item,
+#suspiciousProfileModal .profile-details-grid:not(.suspicious-person-details) .profile-detail-item {
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--stroke);
+  border-radius: 12px;
+  background: var(--card);
+}
+
+#suspiciousProfileModal .suspicious-person-details a {
+  color: var(--accent);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+#suspiciousProfileModal .suspicious-person-details a:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+#suspiciousProfileModal .suspicious-history-section h4 {
+  margin: 0 0 var(--space-sm);
+  color: var(--ink);
+  font-family: "Space Grotesk", system-ui, sans-serif;
+  font-size: 16px;
+}
+
+#suspiciousProfileModal .suspicious-history-table-wrap {
+  max-height: 260px;
+  overflow: auto;
+  border: 1px solid var(--stroke);
+  border-radius: 14px;
+  background: var(--card);
+}
+
+#suspiciousProfileModal .suspicious-history-table {
+  width: 100%;
+  min-width: 680px;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+#suspiciousProfileModal .suspicious-history-table th,
+#suspiciousProfileModal .suspicious-history-table td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--stroke);
+  text-align: left;
+  white-space: nowrap;
+}
+
+#suspiciousProfileModal .suspicious-history-table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--sidebar-icon-bg);
+  color: var(--ink-muted);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+#suspiciousProfileModal .suspicious-history-table tbody tr:hover {
+  background: var(--sidebar-icon-bg);
+}
+
+#suspiciousProfileModal .suspicious-history-table td {
+  color: var(--ink);
+}
+
+#suspiciousProfileModal .suspicious-history-table td.suspicious-resolution-note {
+  min-width: 180px;
+  max-width: 280px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+#suspiciousProfileModal .suspicious-history-table tr:last-child td {
+  border-bottom: 0;
+}
+
+#suspiciousProfileModal .suspicious-history-table .btn {
+  min-width: 0;
+  padding: 5px 8px;
+  font-size: 11px;
+}
+
+.suspicious-person-link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent-dark);
+  font: inherit;
+  font-weight: 700;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.suspicious-person-link:hover {
+  color: var(--accent);
+}
+
+.suspicious-status-badge {
+  display: inline-block;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.suspicious-status-badge.pending {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.suspicious-status-badge.resolved {
+  background: #d1fae5;
+  color: #047857;
+}
+
+#suspiciousProfileModal .profile-info {
+  min-width: 0;
+}
+
+#suspiciousProfileModal .profile-info h3 {
+  margin: 0 0 4px 0;
+  font-family: "Space Grotesk", system-ui, sans-serif;
+  font-size: 22px;
+  line-height: 1.25;
+  color: var(--ink);
+  overflow-wrap: break-word;
+}
+
+#suspiciousProfileModal .profile-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  color: var(--ink-muted);
+  font-size: 12px;
+}
+
+#suspiciousProfileModal .profile-badge {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--accent-light);
+  color: var(--accent-dark);
+}
+
+#suspiciousProfileModal .profile-details-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 10px;
+}
+
+#suspiciousProfileModal .profile-detail-item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+#suspiciousProfileModal .profile-detail-item label {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ink-muted);
+}
+
+#suspiciousProfileModal .profile-detail-item .detail-value {
+  font-size: 13px;
+  color: var(--ink);
+  font-weight: 500;
+  line-height: 1.4;
+  overflow-wrap: break-word;
+}
+
+#suspiciousProfileModal .status-badge {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  display: inline-block;
+}
+
+#suspiciousProfileModal .status-badge.pending {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+#suspiciousProfileModal .status-badge.resolved {
+  background: #d1fae5;
+  color: #059669;
+}
+
+#suspiciousProfileModal .profile-actions {
+  display: flex;
+  gap: var(--space-sm);
+  justify-content: flex-end;
+  margin-top: 0;
+  padding-top: var(--space-lg);
+  border-top: 1px solid var(--stroke);
+}
+
+#suspiciousProfileModal .profile-actions .btn {
+  min-width: 110px;
+  min-height: 40px;
+  border-radius: 10px;
+}
+
+body.dark-mode #suspiciousProfileModal .profile-backdrop {
+  background: rgba(2, 8, 23, 0.72);
+}
+
+body.dark-mode #suspiciousProfileModal .profile-panel {
+  background: var(--card);
+  border-color: var(--stroke);
+}
+
+body.dark-mode #suspiciousProfileModal .profile-info h3 {
+  color: var(--ink);
+}
+
+body.dark-mode #suspiciousProfileModal .profile-detail-item .detail-value {
+  color: var(--ink);
+}
+
+body.dark-mode #suspiciousProfileModal .profile-detail-item label {
+  color: var(--ink-muted);
+}
+
+body.dark-mode #suspiciousProfileModal .profile-actions {
+  border-top-color: var(--stroke);
+}
+
+body.dark-mode #suspiciousProfileModal .status-badge.pending,
+body.dark-mode #suspiciousProfileModal .suspicious-status-badge.pending {
+  border: 1px solid rgba(214, 166, 61, 0.3);
+  background: rgba(214, 166, 61, 0.14);
+  color: #f5d276;
+}
+
+body.dark-mode #suspiciousProfileModal .status-badge.resolved,
+body.dark-mode #suspiciousProfileModal .suspicious-status-badge.resolved {
+  border: 1px solid rgba(34, 197, 94, 0.28);
+  background: rgba(34, 197, 94, 0.12);
+  color: #86efac;
+}
+
+@media (max-width: 640px) {
+  #suspiciousProfileModal.profile-modal {
+    align-items: flex-end;
+    padding: 10px;
+  }
+
+  #suspiciousProfileModal .profile-panel {
+    max-height: 94vh;
+    padding: 18px;
+    border-radius: 20px 20px 14px 14px;
+  }
+
+  #suspiciousProfileModal .profile-avatar-section {
+    padding: 14px;
+  }
+
+  #suspiciousProfileModal .profile-avatar {
+    width: 64px;
+    height: 64px;
+    flex-basis: 64px;
+    font-size: 26px;
+  }
+
+  #suspiciousProfileModal .profile-details-grid {
+    grid-template-columns: 1fr;
+  }
+
+  #suspiciousProfileModal .profile-actions {
+    flex-direction: column-reverse;
+  }
+
+  #suspiciousProfileModal .profile-actions .btn {
+    width: 100%;
+  }
+}
+
+#suspiciousResolutionModal.profile-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 220;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-lg);
+}
+
+#suspiciousResolutionModal.profile-modal.hidden {
+  display: none;
+}
+
+#suspiciousResolutionModal.profile-modal:not(.hidden) {
+  display: flex;
+}
+
+#suspiciousResolutionModal .profile-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: rgba(15, 23, 42, 0.62);
+  backdrop-filter: blur(5px);
+  cursor: pointer;
+}
+
+#suspiciousResolutionModal .suspicious-resolution-panel {
+  z-index: 2;
+  width: 100%;
+  max-width: 540px;
+  max-height: 90vh;
+  overflow-y: auto;
+  padding: clamp(18px, 3vw, 28px);
+  border-radius: 20px;
+}
+
+#suspiciousResolutionForm {
+  display: grid;
+  gap: 10px;
+}
+
+#suspiciousResolutionForm .suspicious-resolution-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+#suspiciousResolutionForm .suspicious-resolution-label span {
+  color: var(--danger);
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+#suspiciousResolutionNote {
+  width: 100%;
+  min-height: 120px;
+  resize: vertical;
+  padding: 12px 14px;
+  border: 1px solid var(--stroke);
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  line-height: 1.5;
+}
+
+#suspiciousResolutionNote::placeholder {
+  color: var(--ink-muted);
+  opacity: 0.8;
+}
+
+#suspiciousResolutionNote:focus-visible {
+  border-color: var(--accent);
+  outline: 3px solid var(--sidebar-hover);
+}
+
+.suspicious-resolution-meta {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 20px;
+  color: var(--ink-muted);
+  font-size: 11px;
+}
+
+#suspiciousResolutionStatus {
+  color: var(--danger);
+}
+
+.suspicious-resolution-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-sm);
+  margin-top: var(--space-sm);
+  padding-top: var(--space-md);
+  border-top: 1px solid var(--stroke);
+}
+
+.suspicious-resolution-actions .btn {
+  min-height: 40px;
+  border-radius: 10px;
+}
+
+.suspicious-resolution-actions .btn:disabled {
+  cursor: wait;
+  opacity: 0.7;
+}
+
+@media (max-width: 640px) {
+  #suspiciousResolutionModal.profile-modal {
+    padding: 12px;
+  }
+
+  #suspiciousResolutionModal .suspicious-resolution-panel {
+    padding: 18px;
+  }
+
+  .suspicious-resolution-actions {
+    flex-direction: column-reverse;
+  }
+
+  .suspicious-resolution-actions .btn {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #suspiciousProfileModal .profile-panel {
+    animation: none;
+  }
+
+  #suspiciousResolutionModal .profile-panel {
+    animation: none;
+  }
+}
+
+.suspicious-row.clickable {
+  cursor: pointer;
+}
+
+.suspicious-row.clickable:hover {
+  background: #f8fafc;
+}
+
+body.dark-mode .suspicious-row.clickable:hover {
+  background: rgba(114, 198, 232, 0.12);
 }
 

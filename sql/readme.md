@@ -75,7 +75,7 @@ Register or update a card with role-specific details:
    - notes
 
 Role-specific fields:
-- student: student_id (required), course, school_year, section
+- student: student_id (required), course, school_year, section (required; default sections are A, B, and C)
 - faculty: faculty_id (required), department
 - staff: staff_id (required), department
 - visitor: purpose, valid_until (YYYY-MM-DD)

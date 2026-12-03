@@ -404,7 +404,7 @@ void handleSerialCommands() {
     else Serial.println("(network not ready)");
     return;
   }
-
+7
   if (line == "RUN_DIAGNOSTICS") {
     runDiagnostics();
     return;
@@ -430,7 +430,7 @@ void handleSerialCommands() {
 
   Serial.println("Unknown command. Use RUN_DIAGNOSTICS, RUN_OUTPUT_TEST, GET_URL, GET_TARGET, SET_URL <url>, SET_PATH <path>, or RESET_URL");
 }
-
+6
 void runOutputTest() {
   Serial.println("[DIAG] Output test starting. No door relay is connected in portable mode.");
   digitalWrite(LED_IN_PIN, HIGH);
