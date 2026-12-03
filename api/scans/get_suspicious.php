@@ -31,7 +31,7 @@ $sql = "SELECT s2.id, s2.uid, s2.direction, s2.created_at, s1.id AS prev_id, s1.
                    WHEN st.uid IS NOT NULL THEN 'student'
                    WHEN f.uid IS NOT NULL THEN 'faculty'
                    WHEN stf.uid IS NOT NULL THEN 'staff'
-                   WHEN v.uid IS NOT NULL THEN 'visitor'
+                   WHEN v.uid IS NOT NULL THEN COALESCE(v.visitor_type, 'visitor')
                    ELSE 'unknown'
                END AS role
         FROM (

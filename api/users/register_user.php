@@ -107,7 +107,7 @@ if (!preg_match('/^[0-9A-Fa-f:]+$/', $uid)) {
 
 // Upsert registration data by role.
 $role = strtolower($role);
-if (!in_array($role, ['student', 'faculty', 'staff', 'visitor', 'admin'], true)) {
+if (!in_array($role, ['student', 'faculty', 'staff', 'visitor', 'lgu', 'admin'], true)) {
     http_response_code(400);
     echo json_encode(['ok' => false, 'error' => 'Invalid card role']);
     exit;
@@ -120,7 +120,7 @@ $roleLookup = $mysqli->prepare(
         SELECT REPLACE(UPPER(uid), ':', '') AS uid_norm, 'student' AS role FROM students
         UNION ALL SELECT REPLACE(UPPER(uid), ':', ''), 'faculty' FROM faculty
         UNION ALL SELECT REPLACE(UPPER(uid), ':', ''), 'staff' FROM staff
-        UNION ALL SELECT REPLACE(UPPER(uid), ':', ''), 'visitor' FROM visitors
+        UNION ALL SELECT REPLACE(UPPER(uid), ':', ''), COALESCE(visitor_type, 'visitor') FROM visitors
         UNION ALL SELECT REPLACE(UPPER(uid), ':', ''), 'admin' FROM admins
     ) registered_cards
     WHERE uid_norm = ? LIMIT 1"
@@ -145,9 +145,9 @@ if ($existingRole !== null && $role !== $existingRole) {
     exit;
 }
 
-if (!$isMasterAdmin && ($role !== 'visitor' || ($existingRole !== null && $existingRole !== 'visitor'))) {
+if (!$isMasterAdmin && (!in_array($role, ['visitor', 'lgu'], true) || ($existingRole !== null && $existingRole !== $role))) {
     http_response_code(403);
-    echo json_encode(['ok' => false, 'error' => 'Regular admins can only register or edit visitor cards']);
+    echo json_encode(['ok' => false, 'error' => 'Regular admins can only register or edit visitor and LGU cards']);
     exit;
 }
 
@@ -253,17 +253,18 @@ if ($role === 'student') {
     if ($hasNotes) $updatableColumns[] = 'notes';
     if ($hasPhoto) $updatableColumns[] = 'photo';
     $ok = insertOrUpdateRole($mysqli, 'staff', $baseColumns, $baseValues, $updatableColumns);
-} else if ($role === 'visitor') {
+} else if (in_array($role, ['visitor', 'lgu'], true)) {
     $hasEmail = tableHasColumn($mysqli, 'visitors', 'email');
     $hasPhone = tableHasColumn($mysqli, 'visitors', 'phone');
     $hasNotes = tableHasColumn($mysqli, 'visitors', 'notes');
     $hasPhoto = tableHasColumn($mysqli, 'visitors', 'photo');
-    $baseColumns = ['uid', 'name', 'purpose', 'valid_until'];
+    $baseColumns = ['uid', 'name', 'purpose', 'valid_until', 'visitor_type'];
     $baseValues = [
         'uid' => $uid,
         'name' => $name,
         'purpose' => $purpose,
         'valid_until' => $validUntil,
+        'visitor_type' => $role,
         'email' => $email,
         'phone' => $phone,
         'notes' => $notes,
@@ -273,7 +274,7 @@ if ($role === 'student') {
     if ($hasPhone) $baseColumns[] = 'phone';
     if ($hasNotes) $baseColumns[] = 'notes';
     if ($hasPhoto) $baseColumns[] = 'photo';
-    $updatableColumns = array_values(array_intersect(['name', 'purpose', 'valid_until'], $baseColumns));
+    $updatableColumns = array_values(array_intersect(['name', 'purpose', 'valid_until', 'visitor_type'], $baseColumns));
     if ($hasEmail) $updatableColumns[] = 'email';
     if ($hasPhone) $updatableColumns[] = 'phone';
     if ($hasNotes) $updatableColumns[] = 'notes';

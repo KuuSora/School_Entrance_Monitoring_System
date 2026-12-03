@@ -33,7 +33,7 @@ $sql = "SELECT s2.id, s2.uid, s2.direction, s2.created_at, s1.id AS prev_id, s1.
             SELECT uid, name, 'student' AS role FROM students
             UNION ALL SELECT uid, name, 'faculty' AS role FROM faculty
             UNION ALL SELECT uid, name, 'staff' AS role FROM staff
-            UNION ALL SELECT uid, name, 'visitor' AS role FROM visitors
+            UNION ALL SELECT uid, name, COALESCE(visitor_type, 'visitor') AS role FROM visitors
             UNION ALL SELECT uid, name, 'admin' AS role FROM admins
         ) p ON s2.uid = p.uid
         WHERE " . $whereClause . "

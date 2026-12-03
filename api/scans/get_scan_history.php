@@ -22,7 +22,7 @@ if (count($whereParts) > 0) {
 $roleUnionSql = "(SELECT uid, 'student' AS role FROM students
     UNION ALL SELECT uid, 'faculty' AS role FROM faculty
     UNION ALL SELECT uid, 'staff' AS role FROM staff
-    UNION ALL SELECT uid, 'visitor' AS role FROM visitors)";
+    UNION ALL SELECT uid, COALESCE(visitor_type, 'visitor') AS role FROM visitors)";
 
 $bucketExpr = $mode === 'hour'
     ? "DATE_FORMAT(s.created_at, '%Y-%m-%d %H:00')"
@@ -41,6 +41,8 @@ $historyRes = $mysqli->query(
             SUM(s.direction = 'OUT' AND p.role = 'staff') AS staff_out,
             SUM(s.direction = 'IN' AND p.role = 'visitor') AS visitor_in,
             SUM(s.direction = 'OUT' AND p.role = 'visitor') AS visitor_out,
+            SUM(s.direction = 'IN' AND p.role = 'lgu') AS lgu_in,
+            SUM(s.direction = 'OUT' AND p.role = 'lgu') AS lgu_out,
             SUM(s.direction = 'IN' AND p.role IS NULL) AS unknown_in,
             SUM(s.direction = 'OUT' AND p.role IS NULL) AS unknown_out
      FROM scans s
@@ -63,6 +65,8 @@ if ($historyRes) {
             'staff_out' => (int)$row['staff_out'],
             'visitor_in' => (int)$row['visitor_in'],
             'visitor_out' => (int)$row['visitor_out'],
+            'lgu_in' => (int)$row['lgu_in'],
+            'lgu_out' => (int)$row['lgu_out'],
             'unknown_in' => (int)$row['unknown_in'],
             'unknown_out' => (int)$row['unknown_out']
         ];

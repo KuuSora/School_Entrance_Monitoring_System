@@ -28,7 +28,7 @@ $stmt = $mysqli->prepare(
              UNION ALL
              SELECT uid, name, 'staff' AS role FROM staff
              UNION ALL
-             SELECT uid, name, 'visitor' AS role FROM visitors
+             SELECT uid, name, COALESCE(visitor_type, 'visitor') AS role FROM visitors
          ) p ON s.uid = p.uid
          LEFT JOIN (
              SELECT s2.id AS cur_id

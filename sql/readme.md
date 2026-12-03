@@ -70,7 +70,7 @@ Register or update a card with role-specific details:
 - Body (common fields):
    - uid (required)
    - name (required)
-   - role (student | faculty | staff | visitor)
+   - role (student | faculty | staff | visitor | lgu)
    - phone
    - notes
 
@@ -78,7 +78,7 @@ Role-specific fields:
 - student: student_id (required), course, school_year, section (required; default sections are A, B, and C)
 - faculty: faculty_id (required), department
 - staff: staff_id (required), department
-- visitor: purpose, valid_until (YYYY-MM-DD)
+- visitor and LGU: purpose, valid_until (YYYY-MM-DD)
 
 ## Database Update
 The scans table now stores direction (IN/OUT).
@@ -125,6 +125,7 @@ CREATE TABLE IF NOT EXISTS staff (
 CREATE TABLE IF NOT EXISTS visitors (
    uid VARCHAR(64) PRIMARY KEY,
    name VARCHAR(128) NOT NULL,
+   visitor_type VARCHAR(16) NOT NULL DEFAULT 'visitor',
    purpose VARCHAR(128) NULL,
    valid_until DATE NULL,
    phone VARCHAR(32) NULL,
@@ -155,20 +156,20 @@ You are a senior full-stack developer. Summarize and extend this RFID-based Scho
 Goals:
 - Keep current URLs and file paths working (Apache/XAMPP setup).
 - Maintain the scan flow: RFID card -> API -> database -> dashboard updates.
-- Preserve role-based registration (student, faculty, staff, visitor) and admin login.
+- Preserve role-based registration (student, faculty, staff, visitor, LGU) and admin login.
 - Respect existing schema and migrations; add fields only when needed.
 
 Architecture Overview:
 - Device: ESP32 posts form data to log_scan.php with uid and gpio/direction.
 - API (PHP): Handles auth, scan logging, user registration, reporting, and email alerts.
-- DB (MySQL): Stores people in separate tables (students, faculty, staff, visitors), scans, admins, and admin_uid_rejections.
+- DB (MySQL): Stores people in separate tables (students, faculty, staff, visitors; visitor records distinguish Visitor and LGU roles), scans, admins, and admin_uid_rejections.
 - Dashboard (PHP + JS + CSS): Admin UI for stats, scan log, registration, and suspicious activity.
 
 Key Data Model:
 - students(uid, name, student_id, course, school_year, section, email, phone, notes)
 - faculty(uid, name, faculty_id, department, email, phone, notes)
 - staff(uid, name, staff_id, department, email, phone, notes)
-- visitors(uid, name, purpose, valid_until, email, phone, notes)
+- visitors(uid, name, visitor_type, purpose, valid_until, email, phone, notes)
 - admins(uid, name, admin_role)
 - scans(id, uid, direction, admin_uid, created_at)
 - admin_uid_rejections(id, posted_admin_uid, scanned_uid, direction, reason, ip, user_agent, created_at)

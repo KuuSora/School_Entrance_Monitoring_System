@@ -59,7 +59,7 @@ $sql = "SELECT s.id, s.uid, s.direction, s.created_at, s.admin_uid,
             SELECT uid, name, 'student' AS role FROM students
             UNION ALL SELECT uid, name, 'faculty' AS role FROM faculty
             UNION ALL SELECT uid, name, 'staff' AS role FROM staff
-            UNION ALL SELECT uid, name, 'visitor' AS role FROM visitors
+            UNION ALL SELECT uid, name, COALESCE(visitor_type, 'visitor') AS role FROM visitors
             UNION ALL SELECT uid, name, 'admin' AS role FROM admins
         ) p ON s.uid = p.uid
         LEFT JOIN admins a ON s.admin_uid = a.uid

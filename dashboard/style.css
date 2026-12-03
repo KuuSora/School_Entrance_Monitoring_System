@@ -1854,6 +1854,10 @@ body.dark-mode .panel-toggle-btn:hover {
   background: #fb923c;
 }
 
+.panel-table tbody#rows tr.scan-role-lgu {
+  background: #c4b5fd;
+}
+
 .panel-table tbody#rows tr.scan-role-admin {
   background: #ffffff;
 }
@@ -2564,6 +2568,7 @@ body.dark-mode .list li {
 .role-badge.role-faculty { background: #ecfdf5; color: #047857; }
 .role-badge.role-staff { background: #fff7ed; color: #c2410c; }
 .role-badge.role-visitor { background: #f3e8ff; color: #7c3aed; }
+.role-badge.role-lgu { background: #ede9fe; color: #6d28d9; }
 .role-badge.role-admin { background: #ede9fe; color: #6d28d9; }
 .role-badge.role-unknown { background: #f1f5f9; color: #475569; }
 

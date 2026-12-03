@@ -129,7 +129,7 @@ $stmt = $mysqli->prepare(
      UNION ALL
     SELECT name, phone, 'staff' AS role FROM staff WHERE REPLACE(UPPER(uid), ':', '') = ?
      UNION ALL
-    SELECT name, phone, 'visitor' AS role FROM visitors WHERE REPLACE(UPPER(uid), ':', '') = ?
+    SELECT name, phone, COALESCE(visitor_type, 'visitor') AS role FROM visitors WHERE REPLACE(UPPER(uid), ':', '') = ?
      LIMIT 1"
 );
 $stmt->bind_param('sssss', $uid_norm, $uid_norm, $uid_norm, $uid_norm, $uid_norm);

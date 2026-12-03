@@ -76,7 +76,7 @@ $sql = "SELECT uid, name, student_id, course, school_year, section,
      SELECT uid, name, NULL, NULL, NULL, NULL,
          NULL, NULL, NULL,
          purpose, valid_until,
-         {$visitorEmail}, {$visitorPhone}, {$visitorNotes}, {$visitorPhoto}, 'visitor' AS role
+         {$visitorEmail}, {$visitorPhone}, {$visitorNotes}, {$visitorPhoto}, COALESCE(visitor_type, 'visitor') AS role
      FROM visitors WHERE uid = ?
      UNION ALL
      SELECT uid, name, NULL, NULL, NULL, NULL,

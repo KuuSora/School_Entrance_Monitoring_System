@@ -27,7 +27,7 @@ $sql = "SELECT s.id, s.uid, s.direction, s.created_at, s.admin_uid, s.resolved, 
             SELECT uid, name, 'student' AS role, course AS department FROM students
             UNION ALL SELECT uid, name, 'faculty' AS role, department FROM faculty
             UNION ALL SELECT uid, name, 'staff' AS role, department FROM staff
-            UNION ALL SELECT uid, name, 'visitor' AS role, purpose AS department FROM visitors
+            UNION ALL SELECT uid, name, COALESCE(visitor_type, 'visitor') AS role, purpose AS department FROM visitors
             UNION ALL SELECT uid, name, 'admin' AS role, NULL AS department FROM admins
         ) p ON REPLACE(UPPER(s.uid), ':', '') = REPLACE(UPPER(p.uid), ':', '')
         LEFT JOIN admins admin_user ON REPLACE(UPPER(s.admin_uid), ':', '') = REPLACE(UPPER(admin_user.uid), ':', '')
@@ -98,7 +98,7 @@ $profileSql = "SELECT * FROM (
     FROM staff
     UNION ALL
     SELECT uid, name, NULL, NULL, NULL, NULL,
-           NULL, NULL, NULL, purpose, valid_until, {$visitorEmail}, {$visitorPhone}, {$visitorPhoto}, 'visitor' AS role
+           NULL, NULL, NULL, purpose, valid_until, {$visitorEmail}, {$visitorPhone}, {$visitorPhoto}, COALESCE(visitor_type, 'visitor') AS role
     FROM visitors
     UNION ALL
     SELECT uid, name, NULL, NULL, NULL, NULL,

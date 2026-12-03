@@ -24,7 +24,7 @@ $peopleSql = "SELECT uid, name, student_id, NULL AS faculty_id, NULL AS staff_id
      UNION ALL
      SELECT uid, name, NULL, NULL, NULL,
          NULL, NULL, NULL, NULL,
-         email, phone, purpose, valid_until, 'visitor' AS role
+         email, phone, purpose, valid_until, COALESCE(visitor_type, 'visitor') AS role
      FROM visitors";
 
 if ($admin_uid_filter) {

@@ -24,7 +24,7 @@ $baseSql = "SELECT uid, name, student_id, NULL AS faculty_id, NULL AS staff_id,
      UNION ALL
      SELECT uid, name, NULL, NULL, NULL,
          NULL, NULL, NULL, NULL,
-        NULL AS email, NULL AS phone, purpose, valid_until, 'visitor' AS role, photo
+        NULL AS email, NULL AS phone, purpose, valid_until, COALESCE(visitor_type, 'visitor') AS role, photo
      FROM visitors";
 
 if ($admin_uid_filter) {

@@ -203,7 +203,10 @@ if ($allTime) {
 
 $whereParts = $allTime ? [] : ["s.created_at >= '{$dayStartStr}'", "s.created_at < '{$dayEndStr}'"];
 if ($adminUidFilter !== '') {
-    $whereParts[] = "s.admin_uid = '" . $mysqli->real_escape_string($adminUidFilter) . "'";
+    $adminUidNorm = strtoupper(preg_replace('/[^0-9A-Fa-f]/', '', $adminUidFilter));
+    $whereParts[] = $adminUidNorm !== ''
+        ? "REPLACE(REPLACE(UPPER(s.admin_uid), ':', ''), '-', '') = '" . $mysqli->real_escape_string($adminUidNorm) . "'"
+        : '1 = 0';
 } elseif ($sortByAdmin) {
     $whereParts[] = '1 = 0';
 }
@@ -213,7 +216,7 @@ if ($departmentFilter !== '') {
 if ($sectionFilter !== '') {
     $whereParts[] = "COALESCE(p.section, '') = '" . $mysqli->real_escape_string($sectionFilter) . "'";
 }
-if (in_array($roleFilter, ['student', 'faculty', 'staff', 'visitor', 'admin'], true)) {
+if (in_array($roleFilter, ['student', 'faculty', 'staff', 'visitor', 'lgu', 'admin'], true)) {
     $whereParts[] = "p.role = '" . $mysqli->real_escape_string($roleFilter) . "'";
 }
 if ($personNameFilter !== '') {
@@ -241,10 +244,10 @@ $sql = "SELECT s.id, s.uid, s.direction, s.created_at, s.admin_uid,
             SELECT uid, name, 'student' AS role, NULL AS department, section FROM students
             UNION ALL SELECT uid, name, 'faculty' AS role, department, NULL AS section FROM faculty
             UNION ALL SELECT uid, name, 'staff' AS role, department, NULL AS section FROM staff
-            UNION ALL SELECT uid, name, 'visitor' AS role, NULL AS department, NULL AS section FROM visitors
+            UNION ALL SELECT uid, name, COALESCE(visitor_type, 'visitor') AS role, NULL AS department, NULL AS section FROM visitors
             UNION ALL SELECT uid, name, 'admin' AS role, NULL AS department, NULL AS section FROM admins
         ) p ON s.uid = p.uid
-        LEFT JOIN admins a ON s.admin_uid = a.uid
+        LEFT JOIN admins a ON REPLACE(REPLACE(UPPER(s.admin_uid), ':', ''), '-', '') = REPLACE(REPLACE(UPPER(a.uid), ':', ''), '-', '')
         LEFT JOIN (
             SELECT s2.id AS cur_id
             FROM scans s1

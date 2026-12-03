@@ -16,6 +16,11 @@ $mysqli->query("CREATE TABLE IF NOT EXISTS sections (
   name VARCHAR(128) NOT NULL UNIQUE,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 )");
+if (!$mysqli->query("ALTER TABLE visitors ADD COLUMN IF NOT EXISTS visitor_type VARCHAR(16) NOT NULL DEFAULT 'visitor'")) {
+  error_log('Unable to add visitor_type column: ' . $mysqli->error);
+  http_response_code(500);
+  exit('Unable to initialize visitor and LGU registration data.');
+}
 $mysqli->query("INSERT IGNORE INTO sections (name) VALUES ('A'), ('B'), ('C')");
 ?>
 <!DOCTYPE html>
@@ -500,11 +505,11 @@ $mysqli->query("INSERT IGNORE INTO sections (name) VALUES ('A'), ('B'), ('C')");
                 <label>Department</label>
                 <input id="viewDepartment" disabled />
               </div>
-              <div class="field role-field role-visitor">
+              <div class="field role-field role-visitor role-lgu">
                 <label>Purpose</label>
                 <input id="viewPurpose" disabled />
               </div>
-              <div class="field role-field role-visitor">
+              <div class="field role-field role-visitor role-lgu">
                 <label>Valid Until</label>
                 <input id="viewValidUntil" disabled />
               </div>
@@ -569,11 +574,11 @@ $mysqli->query("INSERT IGNORE INTO sections (name) VALUES ('A'), ('B'), ('C')");
                     <option value="">Select department</option>
                   </select>
                 </div>
-                <div class="field role-field role-visitor">
+                <div class="field role-field role-visitor role-lgu">
                   <label for="regPurpose">Purpose</label>
                   <input id="regPurpose" name="purpose" />
                 </div>
-                <div class="field role-field role-visitor">
+                <div class="field role-field role-visitor role-lgu">
                   <label for="regValidUntil">Valid Until</label>
                   <input id="regValidUntil" name="valid_until" placeholder="YYYY-MM-DD" />
                 </div>
@@ -594,6 +599,7 @@ $mysqli->query("INSERT IGNORE INTO sections (name) VALUES ('A'), ('B'), ('C')");
                     <option value="staff">Staff</option>
                     <?php endif; ?>
                     <option value="visitor">Visitor</option>
+                    <option value="lgu">LGU</option>
                     <?php if ($isMasterAdmin): ?>
                     <option value="admin">Admin</option>
                     <?php endif; ?>
@@ -686,6 +692,7 @@ $mysqli->query("INSERT IGNORE INTO sections (name) VALUES ('A'), ('B'), ('C')");
                     <option value="faculty">Faculty</option>
                     <option value="staff">Staff</option>
                     <option value="visitor">Visitor</option>
+                    <option value="lgu">LGU</option>
                     <option value="admin">Admin</option>
                   </select>
                 </div>
@@ -972,6 +979,7 @@ $mysqli->query("INSERT IGNORE INTO sections (name) VALUES ('A'), ('B'), ('C')");
               <option value="faculty">Faculty</option>
               <option value="staff">Staff</option>
               <option value="visitor">Visitor</option>
+              <option value="lgu">LGU</option>
               <option value="admin">Admin</option>
             </select>
             <button type="button" class="btn secondary compact" id="dailyLogSearchBtn">Search</button>
@@ -1383,6 +1391,7 @@ $mysqli->query("INSERT IGNORE INTO sections (name) VALUES ('A'), ('B'), ('C')");
       roleFaculty: '#0f766e',
       roleStaff: '#f59e0b',
       roleVisitor: '#0ea5e9',
+      roleLgu: '#7c3aed',
       roleUnknown: '#94a3b8',
       inTotal: '#1d4ed8',
       outTotal: '#dc2626'
@@ -1857,6 +1866,8 @@ $mysqli->query("INSERT IGNORE INTO sections (name) VALUES ('A'), ('B'), ('C')");
         staff_out: 0,
         visitor_in: 0,
         visitor_out: 0,
+        lgu_in: 0,
+        lgu_out: 0,
         unknown_in: 0,
         unknown_out: 0
       };
@@ -1875,6 +1886,8 @@ $mysqli->query("INSERT IGNORE INTO sections (name) VALUES ('A'), ('B'), ('C')");
         staff_out: Number(row.staff_out) || 0,
         visitor_in: Number(row.visitor_in) || 0,
         visitor_out: Number(row.visitor_out) || 0,
+        lgu_in: Number(row.lgu_in) || 0,
+        lgu_out: Number(row.lgu_out) || 0,
         unknown_in: Number(row.unknown_in) || 0,
         unknown_out: Number(row.unknown_out) || 0
       };
@@ -1980,6 +1993,9 @@ $mysqli->query("INSERT IGNORE INTO sections (name) VALUES ('A'), ('B'), ('C')");
                   `Faculty: ${formatCount(row.faculty_in)}`,
                   `Staff: ${formatCount(row.staff_in)}`
                 ];
+                if (row.lgu_in > 0) {
+                  lines.push(`LGU: ${formatCount(row.lgu_in)}`);
+                }
                 if (otherIn > 0) {
                   lines.push(`Other: ${formatCount(otherIn)}`);
                 }
@@ -1989,6 +2005,9 @@ $mysqli->query("INSERT IGNORE INTO sections (name) VALUES ('A'), ('B'), ('C')");
                   `Faculty: ${formatCount(row.faculty_out)}`,
                   `Staff: ${formatCount(row.staff_out)}`
                 );
+                if (row.lgu_out > 0) {
+                  lines.push(`LGU: ${formatCount(row.lgu_out)}`);
+                }
                 if (otherOut > 0) {
                   lines.push(`Other: ${formatCount(otherOut)}`);
                 }
@@ -2027,12 +2046,13 @@ $mysqli->query("INSERT IGNORE INTO sections (name) VALUES ('A'), ('B'), ('C')");
       if (!roleChartEl || !window.Chart) {
         return;
       }
-      const roleOrder = ['student', 'faculty', 'staff', 'visitor', 'unknown'];
+      const roleOrder = ['student', 'faculty', 'staff', 'visitor', 'lgu', 'unknown'];
       const roleLabels = {
         student: 'Students',
         faculty: 'Faculty',
         staff: 'Staff',
         visitor: 'Visitors',
+        lgu: 'LGU',
         unknown: 'Unregistered'
       };
       const roleColors = {
@@ -2040,6 +2060,7 @@ $mysqli->query("INSERT IGNORE INTO sections (name) VALUES ('A'), ('B'), ('C')");
         faculty: chartColors.roleFaculty,
         staff: chartColors.roleStaff,
         visitor: chartColors.roleVisitor,
+        lgu: chartColors.roleLgu,
         unknown: chartColors.roleUnknown
       };
       const labels = [];
@@ -2443,9 +2464,9 @@ $mysqli->query("INSERT IGNORE INTO sections (name) VALUES ('A'), ('B'), ('C')");
       viewEmailEl.value = user.email || '';
       viewRoleEl.value = user.role || '';
       viewPhotoEl.src = getProfilePhotoSrc(user.photo);
-      editRegisteredEl.disabled = !isMasterAdmin && user.role !== 'visitor';
+      editRegisteredEl.disabled = !isMasterAdmin && !['visitor', 'lgu'].includes(user.role);
       editRegisteredEl.textContent = editRegisteredEl.disabled
-        ? 'Only visitor cards can be edited'
+        ? 'Only visitor and LGU cards can be edited'
         : 'Edit Details';
       registerStatusEl.textContent = '';
     }
@@ -2474,8 +2495,8 @@ $mysqli->query("INSERT IGNORE INTO sections (name) VALUES ('A'), ('B'), ('C')");
       if (!user) {
         return;
       }
-      if (!isMasterAdmin && user.role !== 'visitor') {
-        registerStatusEl.textContent = 'Regular admins can only edit visitor cards';
+      if (!isMasterAdmin && !['visitor', 'lgu'].includes(user.role)) {
+        registerStatusEl.textContent = 'Regular admins can only edit visitor and LGU cards';
         return;
       }
       scanPromptEl.classList.add('hidden');
@@ -2503,11 +2524,11 @@ $mysqli->query("INSERT IGNORE INTO sections (name) VALUES ('A'), ('B'), ('C')");
     }
 
     function updateRoleFields(role) {
-      if (!isMasterAdmin && role !== 'visitor') {
+      if (!isMasterAdmin && !['visitor', 'lgu'].includes(role)) {
         role = 'visitor';
         document.getElementById('regRole').value = role;
       }
-      const roles = ['student', 'faculty', 'staff', 'visitor'];
+      const roles = ['student', 'faculty', 'staff', 'visitor', 'lgu'];
       roles.forEach(item => {
         document.querySelectorAll(`.role-${item}`).forEach(el => {
           el.classList.add('hidden');
@@ -2595,7 +2616,7 @@ $mysqli->query("INSERT IGNORE INTO sections (name) VALUES ('A'), ('B'), ('C')");
             idLabel = user.faculty_id;
           } else if (user.role === 'staff' && user.staff_id) {
             idLabel = user.staff_id;
-          } else if (user.role === 'visitor' && user.purpose) {
+          } else if (['visitor', 'lgu'].includes(user.role) && user.purpose) {
             idLabel = user.purpose;
           }
           let label = idLabel ? `${user.name} (${idLabel})` : user.name;
@@ -2797,7 +2818,7 @@ $mysqli->query("INSERT IGNORE INTO sections (name) VALUES ('A'), ('B'), ('C')");
       } else if (role === 'staff') {
         details.push(['Staff ID', user.staff_id]);
         details.push(['Department', user.department]);
-      } else if (role === 'visitor') {
+      } else if (role === 'visitor' || role === 'lgu') {
         details.push(['Purpose', user.purpose]);
         details.push(['Valid Until', user.valid_until]);
       }
@@ -2971,8 +2992,8 @@ $mysqli->query("INSERT IGNORE INTO sections (name) VALUES ('A'), ('B'), ('C')");
           return;
         }
         const role = String(user.role || 'unknown').toLowerCase();
-        const roleLabel = role.charAt(0).toUpperCase() + role.slice(1);
-        const roleClass = ['student', 'faculty', 'staff', 'visitor', 'admin'].includes(role) ? role : 'unknown';
+        const roleLabel = role === 'lgu' ? 'LGU' : role.charAt(0).toUpperCase() + role.slice(1);
+        const roleClass = ['student', 'faculty', 'staff', 'visitor', 'lgu', 'admin'].includes(role) ? role : 'unknown';
         const identifier = role === 'admin'
           ? `Admin UID: ${user.uid || '-'}`
           : role === 'student' && user.student_id
@@ -2981,7 +3002,7 @@ $mysqli->query("INSERT IGNORE INTO sections (name) VALUES ('A'), ('B'), ('C')");
             ? `Faculty ID: ${user.faculty_id}`
             : role === 'staff' && user.staff_id
               ? `Staff ID: ${user.staff_id}`
-              : role === 'visitor' && user.purpose
+              : ['visitor', 'lgu'].includes(role) && user.purpose
                 ? user.purpose
                 : `UID: ${user.uid || '-'}`;
 
@@ -3223,20 +3244,24 @@ $mysqli->query("INSERT IGNORE INTO sections (name) VALUES ('A'), ('B'), ('C')");
       }
     }
     async function loadAdmins() {
-      if (!adminFilterEl) return;
+      if (!adminFilterEl && !dailyAdminFilterEl) return;
       try {
         const res = await fetch('../api/admin/get_admins.php');
         if (!res.ok) {
-          const el = document.getElementById('suspiciousRows');
-          if (el) el.innerHTML = '<tr><td colspan="7">Error loading suspicious scans</td></tr>';
-          console.error('loadSuspicious: HTTP ' + res.status);
+          if (dailyAdminFilterEl) {
+            dailyAdminFilterEl.innerHTML = '<option value="">Unable to load admins</option>';
+            dailyAdminFilterEl.disabled = true;
+          }
+          console.error('loadAdmins: HTTP ' + res.status);
           return;
         }
         const data = await res.json();
         if (!data.ok) {
-          const el = document.getElementById('suspiciousRows');
-          if (el) el.innerHTML = '<tr><td colspan="7">Error loading suspicious scans</td></tr>';
-          console.error('loadSuspicious: API error: ' + (data.error || 'unknown'));
+          if (dailyAdminFilterEl) {
+            dailyAdminFilterEl.innerHTML = '<option value="">Unable to load admins</option>';
+            dailyAdminFilterEl.disabled = true;
+          }
+          console.error('loadAdmins: API error: ' + (data.error || 'unknown'));
           return;
         }
         const currentValue = adminFilterEl ? adminFilterEl.value : '';
@@ -3247,6 +3272,7 @@ $mysqli->query("INSERT IGNORE INTO sections (name) VALUES ('A'), ('B'), ('C')");
         }
         if (dailyAdminFilterEl) {
           dailyAdminFilterEl.innerHTML = '<option value="">Select an admin</option>';
+          dailyAdminFilterEl.disabled = false;
         }
 
         data.data.forEach(a => {
@@ -3268,14 +3294,19 @@ $mysqli->query("INSERT IGNORE INTO sections (name) VALUES ('A'), ('B'), ('C')");
           syncAdminFilters(currentValue);
         }
         if (dailyAdminFilterEl) {
-          const preferredDailyValue = currentDailyValue || currentValue || dailyAdminFilterEl.dataset.defaultUid || '';
-          dailyAdminFilterEl.value = preferredDailyValue;
+          const preferredValues = [currentDailyValue, currentValue, dailyAdminFilterEl.dataset.defaultUid];
+          const preferredDailyValue = preferredValues.find(value =>
+            value && Array.from(dailyAdminFilterEl.options).some(option => option.value === value)
+          );
+          dailyAdminFilterEl.value = preferredDailyValue || '';
         }
         refreshDailyPreview();
       } catch (err) {
-        const el = document.getElementById('suspiciousRows');
-        if (el) el.innerHTML = '<tr><td colspan="7">Error loading suspicious scans</td></tr>';
-        console.error('loadSuspicious error:', err);
+        if (dailyAdminFilterEl) {
+          dailyAdminFilterEl.innerHTML = '<option value="">Unable to load admins</option>';
+          dailyAdminFilterEl.disabled = true;
+        }
+        console.error('loadAdmins error:', err);
       }
     }
 
@@ -3752,7 +3783,7 @@ $mysqli->query("INSERT IGNORE INTO sections (name) VALUES ('A'), ('B'), ('C')");
     }
 
     document.getElementById('regRole').addEventListener('change', (event) => {
-      if (!isMasterAdmin && event.target.value !== 'visitor') {
+      if (!isMasterAdmin && !['visitor', 'lgu'].includes(event.target.value)) {
         event.target.value = 'visitor';
       }
       updateRoleFields(event.target.value);
@@ -4018,7 +4049,7 @@ $mysqli->query("INSERT IGNORE INTO sections (name) VALUES ('A'), ('B'), ('C')");
     }
 
     function getRoleLabel(role) {
-      const labels = { student: 'Student', faculty: 'Faculty', staff: 'Staff', visitor: 'Visitor', admin: 'Admin' };
+      const labels = { student: 'Student', faculty: 'Faculty', staff: 'Staff', visitor: 'Visitor', lgu: 'LGU', admin: 'Admin' };
       return labels[role] || role || '-';
     }
 
@@ -4078,7 +4109,7 @@ $mysqli->query("INSERT IGNORE INTO sections (name) VALUES ('A'), ('B'), ('C')");
           } else if (user.role === 'staff') {
             if (user.identifier) metaText = `Staff ID: ${user.identifier}`;
             if (user.department) metaText += (metaText ? ' | ' : '') + user.department;
-          } else if (user.role === 'visitor') {
+          } else if (user.role === 'visitor' || user.role === 'lgu') {
             if (user.purpose) metaText = `Purpose: ${user.purpose}`;
             if (user.email) metaText += (metaText ? ' | ' : '') + user.email;
           }
@@ -4192,7 +4223,7 @@ $mysqli->query("INSERT IGNORE INTO sections (name) VALUES ('A'), ('B'), ('C')");
           if (user.section) extraHtml += `<span class="detail-item"><strong>Section:</strong> ${escapeHtml(user.section)}</span>`;
         } else if (role === 'faculty' || role === 'staff') {
           if (user.department) extraHtml += `<span class="detail-item"><strong>Dept:</strong> ${escapeHtml(user.department)}</span>`;
-        } else if (role === 'visitor') {
+        } else if (role === 'visitor' || role === 'lgu') {
           if (user.purpose) extraHtml += `<span class="detail-item"><strong>Purpose:</strong> ${escapeHtml(user.purpose)}</span>`;
           if (user.valid_until) extraHtml += `<span class="detail-item"><strong>Valid Until:</strong> ${escapeHtml(user.valid_until)}</span>`;
         }
