@@ -8,6 +8,8 @@ require_admin_session();
 
 $limit = isset($_GET['limit']) ? (int)$_GET['limit'] : 50;
 if ($limit <= 0 || $limit > 500) $limit = 50;
+$loadAll = isset($_GET['all']) && $_GET['all'] === '1';
+$limitClause = $loadAll ? '' : ' LIMIT ' . (int)$limit;
 
 $admin_uid_filter = isset($_GET['admin_uid']) ? trim($_GET['admin_uid']) : null;
 if ($admin_uid_filter === '') {
@@ -45,7 +47,7 @@ $sql = "SELECT s2.id, s2.uid, s2.direction, s2.created_at, s1.id AS prev_id, s1.
             )
             WHERE " . $whereClause . "
             ORDER BY s2.id DESC
-            LIMIT " . (int)$limit . "
+            " . $limitClause . "
         ) suspicious
         INNER JOIN scans s2 ON s2.id = suspicious.scan_id
         INNER JOIN scans s1 ON s1.id = suspicious.prev_id
@@ -56,7 +58,7 @@ $sql = "SELECT s2.id, s2.uid, s2.direction, s2.created_at, s1.id AS prev_id, s1.
         LEFT JOIN admins ad ON REPLACE(UPPER(s2.uid), ':', '') = REPLACE(UPPER(ad.uid), ':', '')
         LEFT JOIN admins adm ON REPLACE(UPPER(s2.admin_uid), ':', '') = REPLACE(UPPER(adm.uid), ':', '')
         ORDER BY s2.id DESC
-        LIMIT " . (int)$limit;
+        " . $limitClause;
 
 $res = $mysqli->query($sql);
 if (!$res) {

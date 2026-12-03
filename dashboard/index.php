@@ -29,7 +29,7 @@ $mysqli->query("INSERT IGNORE INTO sections (name) VALUES ('A'), ('B'), ('C')");
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>School Entrance Monitoring System</title>
-  <link rel="stylesheet" href="style.css?v=6">
+  <link rel="stylesheet" href="style.css?v=8">
 </head>
 <body>
   <header class="topbar">
@@ -416,19 +416,12 @@ $mysqli->query("INSERT IGNORE INTO sections (name) VALUES ('A'), ('B'), ('C')");
 
         <section class="section">
           <h1>Suspicious Scans</h1>
-          <p class="sub">Consecutive IN/IN or OUT/OUT activity for review. Select a person's name to view contact details, suspicious records, and handling status.</p>
+          <p class="sub">Scans are grouped by person and sorted by the most recent suspicious activity. Select a name or scan to review details.</p>
           <div class="panel-table">
-            <table>
+            <table class="suspicious-groups-table">
               <thead>
                 <tr>
-                  <th>ID</th>
-                  <th>User</th>
-                  <th>Role</th>
-                  <th>Dir</th>
-                  <th>Admin</th>
-                  <th>Prev Time</th>
-                  <th>Time</th>
-                  <th>Status</th>
+                  <th>Person and suspicious scan history</th>
                 </tr>
               </thead>
               <tbody id="suspiciousRows">
@@ -638,7 +631,7 @@ $mysqli->query("INSERT IGNORE INTO sections (name) VALUES ('A'), ('B'), ('C')");
           <div class="daily-log-heading">
             <div>
               <h1>Daily Logs</h1>
-              <p class="sub">Filter attendance by date, department, role, individual, or admin, then preview or print the results.</p>
+              <p class="sub">Filters combine, so you can narrow results by date, admin, department, role, section, and individual together.</p>
             </div>
             <span class="daily-log-badge">Attendance reports</span>
           </div>
@@ -653,9 +646,9 @@ $mysqli->query("INSERT IGNORE INTO sections (name) VALUES ('A'), ('B'), ('C')");
               <div class="daily-range-badge"><span></span><strong id="dailyRangeLabel">Today</strong></div>
             </div>
             <div class="daily-report-filters">
-              <div class="daily-filter-card daily-card-date sort-method-card" data-method="date">
+              <div class="daily-filter-card daily-card-date sort-method-card sort-method-active" data-method="date">
                 <label class="sort-method-toggle">
-                  <input type="checkbox" id="sortMethodDate" />
+                  <input type="checkbox" id="sortMethodDate" checked />
                   <span class="sort-method-checkmark"></span>
                   <span class="sort-method-label">Sort by Date</span>
                 </label>
@@ -720,9 +713,10 @@ $mysqli->query("INSERT IGNORE INTO sections (name) VALUES ('A'), ('B'), ('C')");
                     <option value="suspicious">Suspicious</option>
                     <option value="pending">Needs review</option>
                     <option value="handled">Handled</option>
+                    <option value="handled_with_comment">Handled with comments</option>
                   </select>
                 </div>
-                <p class="card-hint">Filter by review status and optionally search for an individual.</p>
+                <p class="card-hint">Filter by review status or handling comment and optionally search for an individual.</p>
               </div>
               <div class="daily-filter-card daily-card-admin sort-method-card" data-method="admin">
                 <label class="sort-method-toggle">
@@ -736,14 +730,14 @@ $mysqli->query("INSERT IGNORE INTO sections (name) VALUES ('A'), ('B'), ('C')");
                     <option value="">Select an admin</option>
                   </select>
                 </div>
-                <p class="card-hint">View all scans recorded under the selected admin. Clear Sort by Date to include all history.</p>
+                <p class="card-hint">Combine this admin with the active date, department, role, section, and individual filters. Uncheck Sort by Date to include all history.</p>
               </div>
             </div>
             <div class="daily-report-toolbar-footer">
               <div class="daily-export-panel">
                 <div class="daily-export-copy">
                   <strong>Ready to export?</strong>
-                  <span>Use the preview to check your filters first.</span>
+                  <span>Preview the selected scans below, then print from Daily Logs.</span>
                 </div>
                 <div class="daily-report-actions">
                   <button type="button" class="btn secondary compact" id="dailyPrintBtn">Print</button>
@@ -762,7 +756,7 @@ $mysqli->query("INSERT IGNORE INTO sections (name) VALUES ('A'), ('B'), ('C')");
               <span class="daily-preview-live"><i></i>Live preview</span>
             </div>
             <div class="panel-table daily-preview-table">
-            <iframe id="dailyPreviewFrame" title="Daily logs preview" style="width:100%; height:100%; border:0; background:#fff;"></iframe>
+              <iframe id="dailyPreviewFrame" title="Daily logs print preview" style="width:100%; height:100%; border:0; background:#fff;"></iframe>
             </div>
           </div>
         </section>
@@ -1493,6 +1487,14 @@ $mysqli->query("INSERT IGNORE INTO sections (name) VALUES ('A'), ('B'), ('C')");
     }
 
     function openDailyReport(format) {
+      if (format === 'print') {
+        const previewWindow = dailyPreviewFrameEl ? dailyPreviewFrameEl.contentWindow : null;
+        if (!previewWindow) return;
+        previewWindow.focus();
+        previewWindow.print();
+        return;
+      }
+
       const url = new URL('../api/scans/daily_report.php', window.location.href);
       const range = getDailyReportRange();
       url.searchParams.set('date_from', range.from);
@@ -1525,14 +1527,6 @@ $mysqli->query("INSERT IGNORE INTO sections (name) VALUES ('A'), ('B'), ('C')");
         if (dailySortMethodDateEl && !dailySortMethodDateEl.checked) {
           url.searchParams.set('all_time', '1');
         }
-      }
-
-      if (format === 'print') {
-        const win = window.open(url.toString(), '_blank', 'noopener');
-        if (!win) {
-          window.location.href = url.toString();
-        }
-        return;
       }
 
       window.location.href = url.toString();
@@ -1576,6 +1570,7 @@ $mysqli->query("INSERT IGNORE INTO sections (name) VALUES ('A'), ('B'), ('C')");
           url.searchParams.set('all_time', '1');
         }
       }
+      if (dailyPrintBtn) dailyPrintBtn.disabled = true;
       dailyPreviewFrameEl.src = url.toString();
       updateDailyRangeLabels();
     }
@@ -2358,7 +2353,9 @@ $mysqli->query("INSERT IGNORE INTO sections (name) VALUES ('A'), ('B'), ('C')");
       if (activeTab) {
         activeTab.scrollIntoView({ behavior: 'smooth', block: 'start' });
       }
-      if (tabId === 'reportsTab') {
+      if (tabId === 'dailyLogsTab') {
+        refreshDailyPreview();
+      } else if (tabId === 'reportsTab') {
         loadCharts();
         loadStorageStats();
       }
@@ -3314,7 +3311,7 @@ $mysqli->query("INSERT IGNORE INTO sections (name) VALUES ('A'), ('B'), ('C')");
       try {
         const adminUid = getReportAdminFilterValue();
         const url = new URL('../api/scans/get_suspicious.php', window.location.href);
-        url.searchParams.set('limit', '50');
+        url.searchParams.set('all', '1');
         if (adminUid) url.searchParams.set('admin_uid', adminUid);
         const res = await fetch(url.toString());
         if (!res.ok) {
@@ -3343,24 +3340,66 @@ $mysqli->query("INSERT IGNORE INTO sections (name) VALUES ('A'), ('B'), ('C')");
           el.innerHTML = '<tr><td colspan="8">No suspicious activity</td></tr>';
           return;
         }
-        let html = '';
+        const groupsByUid = new Map();
         data.data.forEach(row => {
-          const adminDisplay = row.admin_name ? row.admin_name : (row.admin_uid ? row.admin_uid : '-');
-          const name = row.name ? row.name : 'Unknown';
-          const role = row.role ? row.role.charAt(0).toUpperCase() + row.role.slice(1) : '-';
-          const resolved = Number(row.resolved) === 1;
-          html += `<tr class="suspicious-row">
-            <td>${escapeHtml(row.id)}</td>
-            <td><button type="button" class="suspicious-person-link" data-scan-id="${escapeHtml(row.id)}">${escapeHtml(name)}</button></td>
-            <td><span class="role-badge role-${escapeHtml(role.toLowerCase())}">${escapeHtml(role)}</span></td>
-            <td>${escapeHtml(row.direction || '-')}</td>
-            <td>${escapeHtml(adminDisplay)}</td>
-            <td>${escapeHtml(row.prev_created_at || '-')}</td>
-            <td>${escapeHtml(row.created_at || '-')}</td>
-            <td><span class="suspicious-status-badge ${resolved ? 'resolved' : 'pending'}">${resolved ? 'Handled' : 'Pending'}</span></td>
-          </tr>`;
+          const uid = String(row.uid || '').replace(/:/g, '').toUpperCase();
+          const key = uid || `scan-${row.id}`;
+          if (!groupsByUid.has(key)) {
+            groupsByUid.set(key, {
+              name: row.name || 'Unknown',
+              role: row.role || 'unknown',
+              uid: row.uid || '',
+              rows: []
+            });
+          }
+          groupsByUid.get(key).rows.push(row);
         });
-        el.innerHTML = html;
+        const groups = Array.from(groupsByUid.values());
+        groups.forEach(group => group.rows.sort((a, b) => Number(b.id) - Number(a.id)));
+        groups.sort((a, b) => Number(b.rows[0].id) - Number(a.rows[0].id));
+        el.innerHTML = groups.map(group => {
+          const role = group.role.charAt(0).toUpperCase() + group.role.slice(1);
+          const pendingCount = group.rows.filter(row => Number(row.resolved) !== 1).length;
+          const scanRows = group.rows.map(row => {
+            const resolved = Number(row.resolved) === 1;
+            const adminDisplay = row.admin_name || row.admin_uid || '-';
+            const direction = row.direction || '-';
+            return `<div class="suspicious-event">
+              <div class="suspicious-event-main">
+                <div class="suspicious-event-heading">
+                  <span class="suspicious-direction">${escapeHtml(direction)}</span>
+                  <strong>${escapeHtml(row.created_at || '-')}</strong>
+                </div>
+                <span class="suspicious-event-previous">Previous: ${escapeHtml(row.prev_created_at || '-')} · Scan #${escapeHtml(row.id)}</span>
+              </div>
+              <div class="suspicious-event-actions">
+                <span class="suspicious-event-admin">${escapeHtml(adminDisplay)}</span>
+                <span class="suspicious-status-badge ${resolved ? 'resolved' : 'pending'}">${resolved ? 'Handled' : 'Pending'}</span>
+                <button type="button" class="btn secondary compact suspicious-person-link" data-scan-id="${escapeHtml(row.id)}">Details</button>
+              </div>
+            </div>`;
+          }).join('');
+          return `<tr><td>
+            <details class="suspicious-person-card">
+              <summary class="suspicious-person-header">
+                <div class="suspicious-person-identity">
+                  <span class="suspicious-person-name">${escapeHtml(group.name)}</span>
+                  <div class="suspicious-person-meta">
+                    <span class="role-badge role-${escapeHtml(group.role.toLowerCase())}">${escapeHtml(role)}</span>
+                    <span>UID: ${escapeHtml(group.uid || '-')}</span>
+                  </div>
+                </div>
+                <div class="suspicious-person-count">
+                  <strong>${group.rows.length}</strong>
+                  <span>Suspicious scans</span>
+                  <small>${pendingCount} pending</small>
+                </div>
+                <span class="suspicious-person-toggle" aria-hidden="true"></span>
+              </summary>
+              <div class="suspicious-event-list">${scanRows}</div>
+            </details>
+          </td></tr>`;
+        }).join('');
         el.querySelectorAll('.suspicious-person-link').forEach(button => {
           button.addEventListener('click', () => {
             const scanId = button.dataset.scanId;
@@ -4024,6 +4063,11 @@ $mysqli->query("INSERT IGNORE INTO sections (name) VALUES ('A'), ('B'), ('C')");
     }
     if (dailyPrintBtn) {
       dailyPrintBtn.addEventListener('click', () => openDailyReport('print'));
+    }
+    if (dailyPreviewFrameEl) {
+      dailyPreviewFrameEl.addEventListener('load', () => {
+        if (dailyPrintBtn) dailyPrintBtn.disabled = false;
+      });
     }
     if (dailyCsvBtn) {
       dailyCsvBtn.addEventListener('click', () => openDailyReport('csv'));
