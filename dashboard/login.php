@@ -109,8 +109,6 @@ body::before {
   position: fixed;
   inset: 0;
   background: rgba(15, 23, 42, 0.6);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
   z-index: 0;
 }
 
@@ -226,6 +224,9 @@ body::before {
 .hero-title span {
   color: var(--accent);
 }
+.hero-title .school-name {
+  color: skyblue;
+}
 .hero-sub {
   font-size: 20px;
   line-height: 1.6;
@@ -283,11 +284,12 @@ body::before {
 .login-section {
   position: relative;
   z-index: 1;
-  padding: 160px 24px;
+  padding: 80px 24px;
   max-width: 520px;
-  height: 100vh;
+  min-height: 100vh;
   display: flex;
   flex-direction: column;
+  justify-content: center;
 }
 
 .login-card {
@@ -299,7 +301,6 @@ body::before {
   display: flex;
   flex-direction: column;
   gap: 24px;
-  margin-bottom: 40px;
 }
 
 .card-title {
@@ -439,6 +440,12 @@ body::before {
   margin: 0 0 20px;
   color: var(--ink);
   letter-spacing: -0.02em;
+}
+#features .section-title {
+  color: #fff;
+}
+#features .section-sub {
+  color: #fff;
 }
 .section-sub {
   font-size: 20px;
@@ -643,7 +650,6 @@ body::before {
       <div class="nav-links">
         <a href="#features">Features</a>
         <a href="#how-to-use">How to Use</a>
-        <a href="#login" class="btn-primary" style="padding: 10px 24px; font-size: 14px;">Login</a>
       </div>
     </nav>
 
@@ -655,13 +661,13 @@ body::before {
           </div>
           <h1 class="hero-title">
             Smart RFID Entrance Monitoring<br>
-            for <?php echo $schoolName; ?>
+            for <span class="school-name"><?php echo $schoolName; ?></span>
           </h1>
           <p class="hero-sub">
             <?php echo $loginIntro; ?>
           </p>
           <div class="hero-actions">
-            <a href="#login" class="btn-primary">Access Admin Terminal</a>
+            <a href="#features" class="btn-primary">FEATURES</a>
             <a href="#how-to-use" class="btn-ghost">How It Works</a>
           </div>
         </div>
