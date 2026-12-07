@@ -206,12 +206,24 @@
       top: 83%;
       width: 90%;
       height: 6%;
-      font-size: clamp(12px, 2.5vw, 16px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      font-size: clamp(9px, 2vw, 14px);
       font-weight: 700;
       color: #000000;
-      text-align: center;
       z-index: 1;
     }
+
+    .id-card-id > span {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .id-card-section { text-align: right; }
 
     .card-presence {
       position: absolute;
@@ -281,7 +293,10 @@
         <div class="id-card-signature">
           <div id="signatureLabel" class="id-card-signature-label"></div>
         </div>
-        <div id="identifier" class="id-card-id">ID NO.: 2024-220160</div>
+        <div class="id-card-id">
+          <span id="identifier">ID NO.: 2024-220160</span>
+          <span id="section" class="id-card-section hidden"></span>
+        </div>
         <div id="presence" class="card-presence hidden" aria-live="polite"></div>
       </div>
     </section>
@@ -295,6 +310,7 @@
     const nameEl = document.getElementById('name');
     const departmentEl = document.getElementById('department');
     const identifierEl = document.getElementById('identifier');
+    const sectionEl = document.getElementById('section');
     const presenceEl = document.getElementById('presence');
     let latestScanId = 0;
     let requestToken = 0;
@@ -339,6 +355,9 @@
       nameEl.textContent = String(user.name || 'Unknown').toUpperCase();
       departmentEl.textContent = user.department || user.course || '';
       identifierEl.textContent = identifier;
+      const section = role === 'student' ? String(user.section || '').trim() : '';
+      sectionEl.textContent = section ? 'SECTION: ' + section : '';
+      sectionEl.classList.toggle('hidden', !section);
       const direction = String(scan.direction || '').toUpperCase();
       const hasPresence = direction === 'IN' || direction === 'OUT';
       idCardEl.classList.toggle('is-in', direction === 'IN');

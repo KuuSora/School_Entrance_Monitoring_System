@@ -6,6 +6,25 @@ if (!isset($_SESSION['admin_uid'])) {
 }
 $isMasterAdmin = ($_SESSION['admin_role'] ?? 'admin') === 'master';
 require_once __DIR__ . '/../api/system/db.php';
+$dashboardBackground = '../image/capsu_pilar_gate.jpg';
+$dashboardBackgroundResult = $mysqli->query(
+  "SELECT setting_value FROM settings WHERE setting_key = 'login_background' LIMIT 1"
+);
+if ($dashboardBackgroundResult) {
+  $dashboardBackgroundRow = $dashboardBackgroundResult->fetch_assoc();
+  $backgroundSetting = $dashboardBackgroundRow['setting_value'] ?? '';
+  if (is_string($backgroundSetting) && $backgroundSetting !== '') {
+    if (preg_match('~^\.\./(?:image|uploads/branding)/[A-Za-z0-9_.-]+$~', $backgroundSetting) === 1) {
+      $dashboardBackground = $backgroundSetting;
+    } else {
+      error_log('Invalid login_background setting; using the default dashboard background.');
+    }
+  }
+  $dashboardBackgroundResult->free();
+} else {
+  error_log('Unable to load login_background setting: ' . $mysqli->error);
+}
+$dashboardBackground = htmlspecialchars($dashboardBackground, ENT_QUOTES, 'UTF-8');
 $mysqli->query("CREATE TABLE IF NOT EXISTS departments (
   id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
   name VARCHAR(128) NOT NULL UNIQUE,
@@ -29,9 +48,9 @@ $mysqli->query("INSERT IGNORE INTO sections (name) VALUES ('A'), ('B'), ('C')");
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>School Entrance Monitoring System</title>
-  <link rel="stylesheet" href="style.css?v=8">
+  <link rel="stylesheet" href="style.css?v=18">
 </head>
-<body>
+<body style="background: linear-gradient(rgba(15, 23, 42, 0.6), rgba(15, 23, 42, 0.6)), url('<?php echo $dashboardBackground; ?>') center / cover no-repeat fixed;">
   <header class="topbar">
     <div class="topbar-brand">
       <img id="dashboardLogoTop" src="../image/Capiz_State_University.png" alt="CAPSU" class="topbar-logo" />
@@ -196,7 +215,10 @@ $mysqli->query("INSERT IGNORE INTO sections (name) VALUES ('A'), ('B'), ('C')");
                 <div class="id-card-signature">
                   <div class="id-card-signature-label"></div>
                 </div>
-                <div id="idCardId" class="id-card-id">ID NO.: 2024-220160</div>
+                <div id="idCardId" class="id-card-id">
+                  <span id="idCardNumber">ID NO.: 2024-220160</span>
+                  <span id="idCardSection" class="id-card-section hidden"></span>
+                </div>
               </div>
                   </div>
                 </div>
@@ -1277,7 +1299,8 @@ $mysqli->query("INSERT IGNORE INTO sections (name) VALUES ('A'), ('B'), ('C')");
     const idCardNameEl = document.getElementById('idCardName');
     const idCardDepartmentEl = document.getElementById('idCardDepartment');
     const idCardRoleEl = document.getElementById('idCardRole');
-    const idCardIdEl = document.getElementById('idCardId');
+    const idCardNumberEl = document.getElementById('idCardNumber');
+    const idCardSectionEl = document.getElementById('idCardSection');
     const idCardPlaceholderEl = document.getElementById('idCardPlaceholder');
     const userProfileModalEl = document.getElementById('userProfileModal');
     const profileLoadingEl = document.getElementById('profileLoading');
@@ -2743,7 +2766,10 @@ $mysqli->query("INSERT IGNORE INTO sections (name) VALUES ('A'), ('B'), ('C')");
           if (user.role === 'student') idString = `ID NO.: ${user.student_id || 'N/A'}`;
           else if (user.role === 'faculty') idString = `ID NO.: ${user.faculty_id || 'N/A'}`;
           else if (user.role === 'staff') idString = `ID NO.: ${user.staff_id || 'N/A'}`;
-          idCardIdEl.textContent = idString;
+          idCardNumberEl.textContent = idString;
+          const section = user.role === 'student' ? String(user.section || '').trim() : '';
+          idCardSectionEl.textContent = section ? `SECTION: ${section}` : '';
+          idCardSectionEl.classList.toggle('hidden', !section);
 
           idCardPlaceholderEl.classList.add('hidden');
           idCardDisplayEl.classList.remove('hidden');
@@ -4346,6 +4372,15 @@ $mysqli->query("INSERT IGNORE INTO sections (name) VALUES ('A'), ('B'), ('C')");
     const notificationPanelEl = document.getElementById('notificationPanel');
     const notificationListEl = document.getElementById('notificationList');
     const notificationCountEl = document.getElementById('notificationCount');
+    const collapsedNotificationGroups = new Set();
+
+    function getNotificationDate(createdAt) {
+      const value = String(createdAt || '').trim();
+      if (!value) return null;
+      const date = new Date(value.includes('T') ? value : value.replace(' ', 'T'));
+      return Number.isNaN(date.getTime()) ? null : date;
+    }
+
     async function loadNotifications() {
       try {
         const response = await fetch('../api/admin/get_notifications.php');
@@ -4358,12 +4393,45 @@ $mysqli->query("INSERT IGNORE INTO sections (name) VALUES ('A'), ('B'), ('C')");
           notificationCountEl.classList.toggle('hidden', unread === 0);
         }
         if (notificationListEl) {
-          notificationListEl.innerHTML = rows.length ? rows.map(row =>
-            `<div class="notification-row ${String(row.is_read) === '0' ? 'unread' : ''}" data-notification-id="${escapeHtml(row.id)}" data-notification-type="${escapeHtml(row.type || '')}" data-notification-ref="${escapeHtml(row.reference_id || '')}" tabindex="0" role="button">
-              <strong>${escapeHtml(row.title || 'Notification')}</strong>
-              <div>${escapeHtml(row.message || '')}</div>
-              <small>${escapeHtml(row.created_at || '')}</small>
-            </div>`).join('') : '<div class="notification-empty">No notifications.</div>';
+          const groupNames = ['Today', 'Yesterday', 'Last 2-7 days', 'Long time ago'];
+          const groups = new Map(groupNames.map(name => [name, []]));
+          const today = new Date();
+          const todayNumber = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate());
+          const orderedRows = rows.map(row => ({ row, date: getNotificationDate(row.created_at) }))
+            .sort((left, right) => (right.date ? right.date.getTime() : 0) - (left.date ? left.date.getTime() : 0));
+
+          orderedRows.forEach(({ row, date }) => {
+            let groupName = 'Long time ago';
+            if (date) {
+              const dateNumber = Date.UTC(date.getFullYear(), date.getMonth(), date.getDate());
+              const daysAgo = Math.max(0, Math.floor((todayNumber - dateNumber) / 86400000));
+              if (daysAgo === 0) groupName = 'Today';
+              else if (daysAgo === 1) groupName = 'Yesterday';
+              else if (daysAgo <= 7) groupName = 'Last 2-7 days';
+            }
+            groups.get(groupName).push(row);
+          });
+
+          notificationListEl.innerHTML = rows.length ? groupNames
+            .filter(name => groups.get(name).length > 0)
+            .map((name, index) => {
+              const isCollapsed = collapsedNotificationGroups.has(name);
+              const groupId = `notification-group-items-${index}`;
+              return `<section class="notification-group">
+                <button type="button" class="notification-group-heading" data-notification-group="${escapeHtml(name)}" aria-expanded="${!isCollapsed}" aria-controls="${groupId}">
+                  <span>${escapeHtml(name)}</span>
+                  <span class="notification-group-chevron" aria-hidden="true">${isCollapsed ? '+' : '-'}</span>
+                </button>
+                <div id="${groupId}" class="notification-group-items${isCollapsed ? ' hidden' : ''}">
+                  ${groups.get(name).map(row =>
+                    `<div class="notification-row ${String(row.is_read) === '0' ? 'unread' : ''}" data-notification-id="${escapeHtml(row.id)}" data-notification-type="${escapeHtml(row.type || '')}" data-notification-ref="${escapeHtml(row.reference_id || '')}" tabindex="0" role="button">
+                      <strong>${escapeHtml(row.title || 'Notification')}</strong>
+                      <div>${escapeHtml(row.message || '')}</div>
+                      <small>${escapeHtml(row.created_at || '')}</small>
+                    </div>`).join('')}
+                </div>
+              </section>`;
+            }).join('') : '<div class="notification-empty">No notifications.</div>';
         }
       } catch (error) {
         return;
@@ -4400,6 +4468,19 @@ $mysqli->query("INSERT IGNORE INTO sections (name) VALUES ('A'), ('B'), ('C')");
     }
     if (notificationListEl) {
       notificationListEl.addEventListener('click', event => {
+        const groupToggle = event.target.closest('.notification-group-heading');
+        if (groupToggle) {
+          const groupName = groupToggle.dataset.notificationGroup;
+          const groupItems = document.getElementById(groupToggle.getAttribute('aria-controls'));
+          if (!groupName || !groupItems) return;
+          const shouldCollapse = groupToggle.getAttribute('aria-expanded') === 'true';
+          groupToggle.setAttribute('aria-expanded', String(!shouldCollapse));
+          groupItems.classList.toggle('hidden', shouldCollapse);
+          groupToggle.querySelector('.notification-group-chevron').textContent = shouldCollapse ? '+' : '-';
+          if (shouldCollapse) collapsedNotificationGroups.add(groupName);
+          else collapsedNotificationGroups.delete(groupName);
+          return;
+        }
         const row = event.target.closest('.notification-row');
         if (!row) return;
         const notifType = row.dataset.notificationType || '';
@@ -4899,11 +4980,61 @@ $mysqli->query("INSERT IGNORE INTO sections (name) VALUES ('A'), ('B'), ('C')");
       });
     }
 
+    let notificationAudioContext = null;
+    let pendingSuspiciousAlert = false;
+
+    function playSuspiciousNotificationSound() {
+      if (!notificationAudioContext || notificationAudioContext.state !== 'running') {
+        pendingSuspiciousAlert = true;
+        return;
+      }
+
+      const startAt = notificationAudioContext.currentTime;
+      const oscillator = notificationAudioContext.createOscillator();
+      const volume = notificationAudioContext.createGain();
+      oscillator.type = 'sine';
+      oscillator.frequency.setValueAtTime(880, startAt);
+      oscillator.frequency.setValueAtTime(660, startAt + 0.2);
+      volume.gain.setValueAtTime(0.0001, startAt);
+      volume.gain.linearRampToValueAtTime(0.16, startAt + 0.02);
+      volume.gain.linearRampToValueAtTime(0.0001, startAt + 0.14);
+      volume.gain.setValueAtTime(0.0001, startAt + 0.2);
+      volume.gain.linearRampToValueAtTime(0.16, startAt + 0.22);
+      volume.gain.linearRampToValueAtTime(0.0001, startAt + 0.36);
+      oscillator.connect(volume);
+      volume.connect(notificationAudioContext.destination);
+      oscillator.start(startAt);
+      oscillator.stop(startAt + 0.37);
+    }
+
+    async function unlockNotificationAudio() {
+      try {
+        const AudioContextConstructor = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextConstructor) return;
+        if (!notificationAudioContext) {
+          notificationAudioContext = new AudioContextConstructor();
+        }
+        if (notificationAudioContext.state === 'suspended') {
+          await notificationAudioContext.resume();
+        }
+        if (pendingSuspiciousAlert && notificationAudioContext.state === 'running') {
+          pendingSuspiciousAlert = false;
+          playSuspiciousNotificationSound();
+        }
+      } catch (error) {
+        console.error('Unable to enable dashboard notification sound:', error);
+      }
+    }
+
+    document.addEventListener('pointerdown', unlockNotificationAudio, { once: true });
+    document.addEventListener('keydown', unlockNotificationAudio, { once: true });
+
     async function checkSuspiciousNotifications() {
       try {
         const res = await fetch('../api/admin/check_suspicious_notifications.php', { cache: 'no-store' });
         const data = await res.json();
         if (data.ok && data.new_notifications > 0) {
+          playSuspiciousNotificationSound();
           loadNotifications();
         }
       } catch (err) {

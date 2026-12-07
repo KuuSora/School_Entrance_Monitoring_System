@@ -676,7 +676,7 @@ body::before {
       <section class="login-section" id="login">
         <div class="login-card">
           <h2 class="card-title">Admin Login</h2>
-          <p class="card-sub">Scan your admin RFID card or enter credentials below.</p>
+          <p class="card-sub">Scan your admin RFID card or Master Card to continue.</p>
           <div class="scan-panel">
             <div class="scan-header">
               <div class="scan-icon">RFID</div>
@@ -803,11 +803,6 @@ body::before {
       log: document.getElementById('scanLog'),
       pill: document.getElementById('pillState')
     };
-    const loginUi = {
-      status: document.getElementById('loginStatusText'),
-      log: document.getElementById('loginScanLog'),
-      pill: document.getElementById('loginPillState')
-    };
     const endpoints = {
       adminSignal: '../api/admin/get_admin_scan_signal.php?consume=1',
       adminLogin: '../api/admin/admin_login.php',
@@ -836,19 +831,6 @@ body::before {
       }
       if (log !== undefined) {
         ui.log.textContent = log;
-      }
-    }
-    function setLoginStatus({ status, statusHtml, pill, log }) {
-      if (statusHtml !== undefined) {
-        loginUi.status.innerHTML = statusHtml;
-      } else if (status !== undefined) {
-        loginUi.status.textContent = status;
-      }
-      if (pill !== undefined) {
-        loginUi.pill.textContent = pill;
-      }
-      if (log !== undefined) {
-        loginUi.log.textContent = log;
       }
     }
     function parseSignalTime(value) {
@@ -880,10 +862,10 @@ body::before {
           }, 600);
         } else {
           const errorMessage = data && data.error ? data.error : copy.notAuthorized;
-          setLoginStatus({ status: errorMessage, pill: copy.waiting });
+          setStatus({ status: errorMessage, pill: copy.waiting });
         }
       } catch (err) {
-        setLoginStatus({ status: copy.networkError });
+        setStatus({ status: copy.networkError });
       }
     }
     async function pollAdminSignal() {
@@ -895,21 +877,21 @@ body::before {
         const signal = data.data;
         const signalMs = signal.ts ? signal.ts * 1000 : parseSignalTime(signal.created_at || '');
         if (Number.isFinite(signalMs) && signalMs < sessionStartMs - staleGraceMs) {
-          setLoginStatus({
+          setStatus({
             log: `Last admin UID: ${signal.uid} (${signal.created_at || 'unknown time'})`,
             status: copy.waitingNew,
             pill: copy.waiting
           });
           return;
         }
-        setLoginStatus({
+        setStatus({
           log: `Last admin UID: ${signal.uid} (${signal.created_at || 'just now'})`,
           status: copy.verifying,
           pill: copy.verifyingPill
         });
         await attemptLogin(signal.uid);
       } catch (err) {
-        setLoginStatus({ status: copy.scannerError });
+        setStatus({ status: copy.scannerError });
       }
     }
     pollAdminSignal();

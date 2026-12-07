@@ -85,18 +85,8 @@ const int SCAN_QUEUE_LENGTH = 10;
 bool networkReady();
 bool httpGetWithRetry(const String& url, int& outCode, String& outResp, int maxRetries);
 String buildEndpointUrl(const String& subfolder, const String& filename);
-
-String formEncode(const String& value) {
-  String out;
-  const char hex[] = "0123456789ABCDEF";
-  for (size_t i = 0; i < value.length(); i++) {
-    char c = value.charAt(i);
-    if (isalnum(c) || c == '-' || c == '_' || c == '.' ) out += c;
-    else if (c == ' ') out += '+';
-    else { out += '%'; out += hex[(c >> 4) & 0x0F]; out += hex[c & 0x0F]; }
-  }
-  return out;
-}
+void runDiagnostics();
+void runOutputTest();
 
 bool sendViaTextbee(const String& phone, const String& message) {
   if (!networkReady()) return false;
@@ -151,15 +141,6 @@ void pollSmsQueue() {
 
     if (sent) return;
     if (loop < SMS_MAX_LOOPS) delay(1000);
-  }
-}
-
-void restartScanner() {
-  mfrc522.PCD_Init();
-  scanCooldownActive = false;
-  lastScanTime = millis();
-  if (DEBUG_SERIAL) {
-    Serial.println("[SCANNER] Restarted and ready");
   }
 }
 
@@ -404,7 +385,6 @@ void handleSerialCommands() {
     else Serial.println("(network not ready)");
     return;
   }
-7
   if (line == "RUN_DIAGNOSTICS") {
     runDiagnostics();
     return;
@@ -430,7 +410,7 @@ void handleSerialCommands() {
 
   Serial.println("Unknown command. Use RUN_DIAGNOSTICS, RUN_OUTPUT_TEST, GET_URL, GET_TARGET, SET_URL <url>, SET_PATH <path>, or RESET_URL");
 }
-6
+
 void runOutputTest() {
   Serial.println("[DIAG] Output test starting. No door relay is connected in portable mode.");
   digitalWrite(LED_IN_PIN, HIGH);
@@ -443,7 +423,7 @@ void runOutputTest() {
   delay(300);
   digitalWrite(LED_ADMIN_PIN, LOW);
   beepBuzzer(300);
-  Serial.println("[DIAG] GPIO12 driven HIGH for 300 ms.");
+  Serial.println("[DIAG] Buzzer tested on configured BUZZER_PIN.");
   Serial.println("[DIAG] LEDs tested: IN, OUT, ADMIN; buzzer tested (check them visually/audibly).");
   Serial.println("[DIAG] Output test complete.");
   updateLEDs();
@@ -454,7 +434,7 @@ void runDiagnostics() {
   Serial.println();
   Serial.println("=== HARDWARE DIAGNOSTICS (PORTABLE) ===");
   Serial.println("[INFO] Output pins can be driven but cannot detect a disconnected wire.");
-  Serial.println("[PIN] SS=25, RST=27, LED_IN=2, LED_OUT=15, LED_ADMIN=13, BUZZER=12");
+  Serial.println("[PIN] SS=25, RST=27, LED_IN=2, LED_OUT=15, LED_ADMIN=13, BUZZER=14");
 
   pinMode(SS_PIN, OUTPUT);
   digitalWrite(SS_PIN, HIGH);
@@ -617,17 +597,23 @@ void processScanJob(const ScanJob& job) {
   if (isAdmin) {
     if (direction == "ADMIN") {
       if (adminLoggedInFlag) {
-        logoutAdmin();
-        adminLoggedInFlag = false;
-        adminUid = "";
-        adminLoginChanged = true;
-        if (DEBUG_SERIAL) { Serial.print("[NET] Admin logged out: "); Serial.println(uid); }
+        if (logoutAdmin()) {
+          adminLoggedInFlag = false;
+          adminUid = "";
+          adminLoginChanged = true;
+          if (DEBUG_SERIAL) { Serial.print("[NET] Admin logged out: "); Serial.println(uid); }
+        } else if (DEBUG_SERIAL) {
+          Serial.println("[NET] Admin logout failed");
+        }
       } else {
-        loginAdmin(uid);
-        adminLoggedInFlag = true;
-        adminUid = uid;
-        adminLoginChanged = true;
-        if (DEBUG_SERIAL) { Serial.print("[NET] Admin logged in: "); Serial.println(uid); }
+        if (loginAdmin(uid)) {
+          adminLoggedInFlag = true;
+          adminUid = uid;
+          adminLoginChanged = true;
+          if (DEBUG_SERIAL) { Serial.print("[NET] Admin logged in: "); Serial.println(uid); }
+        } else if (DEBUG_SERIAL) {
+          Serial.println("[NET] Admin login failed");
+        }
       }
     }
     postSignal(buildEndpointUrl(SUBFOLDER_ADMIN, "report_admin_scan.php"), uid);
@@ -762,15 +748,20 @@ void setup() {
   WiFi.begin(WIFI_SSID, WIFI_PASS);
 
   Serial.print("Connecting to hotspot");
-  while (WiFi.status() != WL_CONNECTED) {
+  unsigned long wifiStart = millis();
+  while (WiFi.status() != WL_CONNECTED && millis() - wifiStart < 30000) {
     delay(500);
     Serial.print(".");
   }
-  Serial.println(" connected");
-  debugPrintWifiInfo();
-  if (DEBUG_SERIAL) {
-    Serial.print("Resolved URL: ");
-    Serial.println(buildServerUrl(serverTarget));
+  if (networkReady()) {
+    Serial.println(" connected");
+    debugPrintWifiInfo();
+    if (DEBUG_SERIAL) {
+      Serial.print("Resolved URL: ");
+      Serial.println(buildServerUrl(serverTarget));
+    }
+  } else {
+    Serial.println(" failed - continuing offline");
   }
 
   SPI.begin();
@@ -799,16 +790,21 @@ void setup() {
   scanQueueHandle = xQueueCreate(SCAN_QUEUE_LENGTH, sizeof(ScanJob));
   if (scanQueueHandle == NULL) {
     Serial.println("[FATAL] Failed to create scan queue");
+  } else {
+    BaseType_t taskCreated = xTaskCreatePinnedToCore(
+      networkTask,
+      "NetworkTask",
+      8192,
+      NULL,
+      1,
+      &networkTaskHandle,
+      0
+    );
+    if (taskCreated != pdPASS) {
+      Serial.println("[FATAL] Failed to start network task");
+      networkTaskHandle = NULL;
+    }
   }
-  xTaskCreatePinnedToCore(
-    networkTask,
-    "NetworkTask",
-    8192,
-    NULL,
-    1,
-    &networkTaskHandle,
-    0
-  );
 
   showStatus("Ready to Scan", "");
 }

@@ -121,15 +121,15 @@ if ($posted_admin_uid !== null && ($admin_uid === null || $admin_uid !== $posted
 
 // Check if user exists across all groups (include admins). Compare normalized UIDs
 $stmt = $mysqli->prepare(
-    "SELECT name, NULL AS phone, 'admin' AS role FROM admins WHERE REPLACE(UPPER(uid), ':', '') = ?
+    "SELECT name, NULL AS phone, NULL AS email, 'admin' AS role FROM admins WHERE REPLACE(UPPER(uid), ':', '') = ?
      UNION ALL
-    SELECT name, phone, 'student' AS role FROM students WHERE REPLACE(UPPER(uid), ':', '') = ?
+    SELECT name, phone, email, 'student' AS role FROM students WHERE REPLACE(UPPER(uid), ':', '') = ?
      UNION ALL
-    SELECT name, phone, 'faculty' AS role FROM faculty WHERE REPLACE(UPPER(uid), ':', '') = ?
+    SELECT name, phone, email, 'faculty' AS role FROM faculty WHERE REPLACE(UPPER(uid), ':', '') = ?
      UNION ALL
-    SELECT name, phone, 'staff' AS role FROM staff WHERE REPLACE(UPPER(uid), ':', '') = ?
+    SELECT name, phone, email, 'staff' AS role FROM staff WHERE REPLACE(UPPER(uid), ':', '') = ?
      UNION ALL
-    SELECT name, phone, COALESCE(visitor_type, 'visitor') AS role FROM visitors WHERE REPLACE(UPPER(uid), ':', '') = ?
+    SELECT name, phone, email, COALESCE(visitor_type, 'visitor') AS role FROM visitors WHERE REPLACE(UPPER(uid), ':', '') = ?
      LIMIT 1"
 );
 $stmt->bind_param('sssss', $uid_norm, $uid_norm, $uid_norm, $uid_norm, $uid_norm);
@@ -140,10 +140,12 @@ $stmt->close();
 
 $message = '';
 $phone = '';
+$email = '';
 if ($user) {
     // User already exists. Give access.
     $name = $user['name'];
     $phone = isset($user['phone']) ? trim($user['phone']) : '';
+    $email = isset($user['email']) ? trim($user['email']) : '';
     $message = "Access Granted: Welcome, " . $name;
 } else {
     // New user. Needs registration.
@@ -171,63 +173,75 @@ if (!$ok) {
     exit;
 }
 
-    $smsResult = ['ok' => true, 'action' => 'skipped', 'reason' => 'SMS not configured for this event'];
+$smsResult = ['ok' => true, 'action' => 'skipped', 'reason' => 'SMS not configured for this event'];
 $smsPayload = null;
-    if ($phone !== '') {
-    $scanTime = date('Y-m-d H:i:s');
-        $settings = [];
-        $settingsResult = $mysqli->query("SELECT setting_key, setting_value FROM settings");
-        if ($settingsResult) {
-            while ($setting = $settingsResult->fetch_assoc()) {
-                $settings[$setting['setting_key']] = $setting['setting_value'];
-            }
-            $settingsResult->free();
+$scanTime = date('Y-m-d H:i:s');
+$settings = [];
+$settingsResult = $mysqli->query("SELECT setting_key, setting_value FROM settings");
+if ($settingsResult) {
+    while ($setting = $settingsResult->fetch_assoc()) {
+        $settings[$setting['setting_key']] = $setting['setting_value'];
+    }
+    $settingsResult->free();
+}
+
+$firstInEnabled = ($settings['sms_first_in_enabled'] ?? '1') === '1';
+$lastOutEnabled = ($settings['sms_last_out_enabled'] ?? '1') === '1';
+$eventType = $direction === 'IN' ? 'first_in' : ($direction === 'OUT' ? 'last_out' : '');
+$enabled = $direction === 'IN' ? $firstInEnabled : ($direction === 'OUT' ? $lastOutEnabled : false);
+
+if ($phone !== '') {
+    $customMessages = json_decode((string)($settings['sms_custom_messages'] ?? '{}'), true);
+    $customTemplate = is_array($customMessages)
+        ? ($customMessages[$uid_norm] ?? null)
+        : null;
+    $template = $customTemplate ?: ($direction === 'IN'
+        ? ($settings['sms_first_in_template'] ?? 'Hello {name}, your first IN scan today was recorded at {time}.')
+        : ($settings['sms_last_out_template'] ?? 'Hello {name}, your OUT scan was recorded at {time}.'));
+    $alreadySent = false;
+
+    if (!$enabled || $eventType === '') {
+        $smsResult = ['ok' => true, 'action' => 'skipped', 'reason' => 'SMS event disabled'];
+    } else {
+        $stmt_sms_count = $mysqli->prepare(
+            "SELECT COUNT(*) AS cnt FROM notifications
+             WHERE uid = ? AND event_type = ? AND status IN ('queued', 'sent')
+             AND DATE(created_at) = CURDATE()"
+        );
+        if ($stmt_sms_count) {
+            $stmt_sms_count->bind_param('ss', $uid_norm, $eventType);
+            $stmt_sms_count->execute();
+            $countRow = $stmt_sms_count->get_result()->fetch_assoc();
+            $alreadySent = (int)($countRow['cnt'] ?? 0) > 0;
+            $stmt_sms_count->close();
         }
-
-        $customMessages = json_decode((string)($settings['sms_custom_messages'] ?? '{}'), true);
-        $customTemplate = is_array($customMessages)
-            ? ($customMessages[$uid_norm] ?? null)
-            : null;
-        $firstInEnabled = ($settings['sms_first_in_enabled'] ?? '1') === '1';
-        $lastOutEnabled = ($settings['sms_last_out_enabled'] ?? '1') === '1';
-        $eventType = $direction === 'IN' ? 'first_in' : ($direction === 'OUT' ? 'last_out' : '');
-        $enabled = $direction === 'IN' ? $firstInEnabled : ($direction === 'OUT' ? $lastOutEnabled : false);
-        $template = $customTemplate ?: ($direction === 'IN'
-            ? ($settings['sms_first_in_template'] ?? 'Hello {name}, your first IN scan today was recorded at {time}.')
-            : ($settings['sms_last_out_template'] ?? 'Hello {name}, your OUT scan was recorded at {time}.'));
-        $alreadySent = false;
-
-        if (!$enabled || $eventType === '') {
-            $smsResult = ['ok' => true, 'action' => 'skipped', 'reason' => 'SMS event disabled'];
-        } else {
-            $stmt_sms_count = $mysqli->prepare(
-                "SELECT COUNT(*) AS cnt FROM notifications
-                 WHERE uid = ? AND event_type = ? AND status IN ('queued', 'sent')
-                 AND DATE(created_at) = CURDATE()"
-            );
-            $alreadySent = false;
-            if ($stmt_sms_count) {
-                $stmt_sms_count->bind_param('ss', $uid_norm, $eventType);
-                $stmt_sms_count->execute();
-                $countRow = $stmt_sms_count->get_result()->fetch_assoc();
-                $alreadySent = (int)($countRow['cnt'] ?? 0) > 0;
-                $stmt_sms_count->close();
-            }
-            if ($alreadySent) {
-                $smsResult = ['ok' => true, 'action' => 'suppressed', 'reason' => 'Already sent this event today'];
-            }
-        }
-
-        if ($enabled && $eventType !== '' && !$alreadySent) {
-            $message = strtr((string)$template, [
-                '{name}' => $name !== '' ? $name : 'there',
-                '{direction}' => $direction,
-                '{uid}' => $uid,
-                '{time}' => $scanTime,
-            ]);
-        $smsResult = send_scan_sms($mysqli, $phone, $name, $direction, $uid_norm, $scanTime, $message, $eventType);
+        if ($alreadySent) {
+            $smsResult = ['ok' => true, 'action' => 'suppressed', 'reason' => 'Already sent this event today'];
         }
     }
+
+    if ($enabled && $eventType !== '' && !$alreadySent) {
+        $message = strtr((string)$template, [
+            '{name}' => $name !== '' ? $name : 'there',
+            '{direction}' => $direction,
+            '{uid}' => $uid,
+            '{time}' => $scanTime,
+        ]);
+        $smsResult = send_scan_sms($mysqli, $phone, $name, $direction, $uid_norm, $scanTime, $message, $eventType);
+    }
+}
+
+$emailResult = ['ok' => true, 'action' => 'skipped', 'reason' => 'No email address on file'];
+if ($email !== '') {
+    if (!$enabled || $eventType === '') {
+        $emailResult = ['ok' => true, 'action' => 'skipped', 'reason' => 'Email event disabled'];
+    } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        $emailResult = ['ok' => false, 'action' => 'skipped', 'reason' => 'Invalid email address'];
+    } else {
+        $emailResult = send_scan_email($email, $name, $direction, $uid, $scanTime);
+        $emailResult['action'] = $emailResult['ok'] ? 'sent' : 'failed';
+    }
+}
 
 echo json_encode([
     'ok' => true,
@@ -235,6 +249,7 @@ echo json_encode([
     'name' => $name,
     'direction' => $direction,
     'sms' => $smsResult,
+    'email' => $emailResult,
     'sms_payload' => $smsPayload,
     'sim900a_phone' => $smsPayload['phone'] ?? null,
     'sim900a_message' => $smsPayload['message'] ?? null,
