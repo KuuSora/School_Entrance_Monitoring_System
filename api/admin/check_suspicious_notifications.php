@@ -14,7 +14,13 @@ if ($admin_uid_filter === '') {
     $admin_uid_filter = null;
 }
 
-$whereParts = ["s1.direction = s2.direction"];
+$whereParts = [
+    "s1.direction = s2.direction AND s1.direction IN ('IN', 'OUT')",
+    "NOT EXISTS (
+        SELECT 1 FROM admins admin_card
+        WHERE REPLACE(UPPER(admin_card.uid), ':', '') = REPLACE(UPPER(s2.uid), ':', '')
+    )"
+];
 if ($admin_uid_filter) {
     $admin_uid_safe = $mysqli->real_escape_string($admin_uid_filter);
     $whereParts[] = "s2.admin_uid = '" . $admin_uid_safe . "'";

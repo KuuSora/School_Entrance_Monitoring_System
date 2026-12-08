@@ -163,8 +163,7 @@ Support outbound notifications for scan events.
 ### System APIs
 
 - `api/system/db.php` - database connection helper
-- `api/system/config.php` - SMTP and TextBee configuration
-- `api/system/emailer.php` - email support helper
+- `api/system/config.php` - TextBee SMS configuration
 
 ## Database Tables
 

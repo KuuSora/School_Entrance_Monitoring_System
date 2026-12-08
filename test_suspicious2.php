@@ -28,6 +28,11 @@ $sql = "SELECT s2.id, s2.uid, s2.direction, s2.created_at, s1.id AS prev_id, s1.
         ) p ON s2.uid = p.uid
         WHERE x.id IS NULL
         AND s1.direction = s2.direction
+        AND s1.direction IN ('IN', 'OUT')
+        AND NOT EXISTS (
+            SELECT 1 FROM admins admin_card
+            WHERE REPLACE(UPPER(admin_card.uid), ':', '') = REPLACE(UPPER(s2.uid), ':', '')
+        )
         ORDER BY s2.id DESC
         LIMIT 50";
 

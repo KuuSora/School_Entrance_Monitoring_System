@@ -14,7 +14,6 @@ the PHP API.
 | FreeRTOS scan queue | Holds up to 10 scan jobs. A full queue causes the new scan job to be dropped. |
 | PHP API | Validates users/admins, records scans, receives registration/admin signals, and manages pending SMS. |
 | TextBee | Sends SMS messages requested through the PHP pending-SMS queue. |
-| SMTP provider | Sends email from the PHP backend when the scan API handles an eligible registered scan. The ESP32 does not send email directly. |
 
 ### Runtime flow
 
@@ -31,7 +30,7 @@ the PHP API.
 6. The network task also checks for pending SMS messages. It sends a message
    through TextBee and reports the result to the PHP API.
 7. For registered IN/OUT scans posted to `api/scans/log_scan.php`, the PHP
-   backend is responsible for any configured SMS and SMTP email notifications.
+   backend applies the configured SMS notification settings.
 
 > **Important:** Some HTTP calls still happen on Core 1 before a scan is queued.
 > In particular, `handleScan()` calls `isAdminCard()` and `checkCardStatus()`.

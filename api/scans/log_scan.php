@@ -1,7 +1,6 @@
 <?php
 header('Content-Type: application/json');
 require_once __DIR__ . '/../system/db.php';
-require_once __DIR__ . '/../system/emailer.php';
 require_once __DIR__ . '/../../bin/textbee_utils.php';
 require_once __DIR__ . '/../cache/cache.php';
 
@@ -121,15 +120,15 @@ if ($posted_admin_uid !== null && ($admin_uid === null || $admin_uid !== $posted
 
 // Check if user exists across all groups (include admins). Compare normalized UIDs
 $stmt = $mysqli->prepare(
-    "SELECT name, NULL AS phone, NULL AS email, 'admin' AS role FROM admins WHERE REPLACE(UPPER(uid), ':', '') = ?
+    "SELECT name, NULL AS phone, 'admin' AS role FROM admins WHERE REPLACE(UPPER(uid), ':', '') = ?
      UNION ALL
-    SELECT name, phone, email, 'student' AS role FROM students WHERE REPLACE(UPPER(uid), ':', '') = ?
+    SELECT name, phone, 'student' AS role FROM students WHERE REPLACE(UPPER(uid), ':', '') = ?
      UNION ALL
-    SELECT name, phone, email, 'faculty' AS role FROM faculty WHERE REPLACE(UPPER(uid), ':', '') = ?
+    SELECT name, phone, 'faculty' AS role FROM faculty WHERE REPLACE(UPPER(uid), ':', '') = ?
      UNION ALL
-    SELECT name, phone, email, 'staff' AS role FROM staff WHERE REPLACE(UPPER(uid), ':', '') = ?
+    SELECT name, phone, 'staff' AS role FROM staff WHERE REPLACE(UPPER(uid), ':', '') = ?
      UNION ALL
-    SELECT name, phone, email, COALESCE(visitor_type, 'visitor') AS role FROM visitors WHERE REPLACE(UPPER(uid), ':', '') = ?
+    SELECT name, phone, COALESCE(visitor_type, 'visitor') AS role FROM visitors WHERE REPLACE(UPPER(uid), ':', '') = ?
      LIMIT 1"
 );
 $stmt->bind_param('sssss', $uid_norm, $uid_norm, $uid_norm, $uid_norm, $uid_norm);
@@ -140,12 +139,10 @@ $stmt->close();
 
 $message = '';
 $phone = '';
-$email = '';
 if ($user) {
     // User already exists. Give access.
     $name = $user['name'];
     $phone = isset($user['phone']) ? trim($user['phone']) : '';
-    $email = isset($user['email']) ? trim($user['email']) : '';
     $message = "Access Granted: Welcome, " . $name;
 } else {
     // New user. Needs registration.
@@ -231,25 +228,12 @@ if ($phone !== '') {
     }
 }
 
-$emailResult = ['ok' => true, 'action' => 'skipped', 'reason' => 'No email address on file'];
-if ($email !== '') {
-    if (!$enabled || $eventType === '') {
-        $emailResult = ['ok' => true, 'action' => 'skipped', 'reason' => 'Email event disabled'];
-    } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
-        $emailResult = ['ok' => false, 'action' => 'skipped', 'reason' => 'Invalid email address'];
-    } else {
-        $emailResult = send_scan_email($email, $name, $direction, $uid, $scanTime);
-        $emailResult['action'] = $emailResult['ok'] ? 'sent' : 'failed';
-    }
-}
-
 echo json_encode([
     'ok' => true,
     'message' => $message,
     'name' => $name,
     'direction' => $direction,
     'sms' => $smsResult,
-    'email' => $emailResult,
     'sms_payload' => $smsPayload,
     'sim900a_phone' => $smsPayload['phone'] ?? null,
     'sim900a_message' => $smsPayload['message'] ?? null,

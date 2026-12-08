@@ -7,6 +7,11 @@ require_once __DIR__ . '/../../bin/textbee_utils.php';
 require_admin_session();
 
 $data = json_decode(file_get_contents('php://input'), true);
+if (!is_array($data)) {
+    http_response_code(400);
+    echo json_encode(['ok' => false, 'error' => 'Invalid request body']);
+    exit;
+}
 $uid = trim((string)($data['uid'] ?? ''));
 $message = trim((string)($data['message'] ?? ''));
 $uidNorm = strtoupper(preg_replace('/[^0-9A-Fa-f]/', '', $uid));

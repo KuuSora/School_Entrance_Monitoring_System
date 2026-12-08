@@ -230,10 +230,10 @@ body::before {
 .hero-sub {
   font-size: 20px;
   line-height: 1.6;
-  color: var(--ink-muted);
+  color: #f5f8fb;
   margin: 0 0 36px;
   max-width: 700px;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+  text-shadow: 0 1px 3px rgba(255, 253, 253, 0.91), 0.6);
 }
 .hero-actions {
   display: flex;
@@ -507,7 +507,7 @@ body::before {
 .how-to-bg {
   position: absolute;
   inset: 0;
-  background: linear-gradient(135deg, rgba(37, 99, 235, 0.95) 0%, rgba(29, 78, 216, 0.95) 100%);
+  background: linear-gradient(135deg, rgba(0, 0, 0, 0.95) 0%, rgba(29, 78, 216, 0.95) 100%);
   z-index: 1;
 }
 .how-to-content {

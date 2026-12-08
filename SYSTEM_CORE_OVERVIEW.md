@@ -6,7 +6,7 @@ This overview presents the main system flow and selected source-code excerpts fo
 
 ## System overview
 
-ESP32 RFID readers capture card scans and send the UID and direction to the PHP API. The API validates the request, checks registered people, and saves scan records in MySQL. The admin dashboard and public display retrieve scan data through other PHP endpoints. Optional email and SMS notifications run alongside the scan flow.
+ESP32 RFID readers capture card scans and send the UID and direction to the PHP API. The API validates the request, checks registered people, and saves scan records in MySQL. The admin dashboard and public display retrieve scan data through other PHP endpoints. Configured SMS notifications can run alongside eligible scan events.
 
 ### Main components
 

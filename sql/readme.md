@@ -210,15 +210,11 @@ Scan Flow:
 2) API normalizes uid, determines direction, resolves user role/name.
 3) API logs scan to scans table (with admin_uid if available).
 4) API returns JSON response; dashboard polls get_scans.php for updates.
-5) If user email exists and SMTP is enabled, send email alert.
+5) If configured and the user has a phone number, queue an SMS notification.
 
 Admin Flow:
 - Admin logs in by scanning an admin card (admin_login.php). Session stored in PHP.
 - Admin dashboard shows stats, scan log, suspicious alerts, and registration form.
-
-Email Alerts:
-- Config in api/config.php; SMTP send via api/emailer.php.
-- Triggered on each scan for users with valid email.
 
 Constraints:
 - Keep compatible with XAMPP/Apache and current URL paths.

@@ -23,7 +23,11 @@ $sql = "SELECT a.uid AS admin_uid, a.name AS admin_name,
             JOIN scans s2 ON s2.uid = s1.uid AND s2.id = (
                 SELECT MIN(x.id) FROM scans x WHERE x.uid = s1.uid AND x.id > s1.id
             )
-            WHERE s1.direction = s2.direction
+            WHERE s1.direction = s2.direction AND s1.direction IN ('IN', 'OUT')
+              AND NOT EXISTS (
+                  SELECT 1 FROM admins admin_card
+                  WHERE REPLACE(UPPER(admin_card.uid), ':', '') = REPLACE(UPPER(s2.uid), ':', '')
+              )
         ) ss ON ss.cur_id = s.id";
 
 if ($admin_uid_filter !== null) {

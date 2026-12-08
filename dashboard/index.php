@@ -205,19 +205,19 @@ $mysqli->query("INSERT IGNORE INTO sections (name) VALUES ('A'), ('B'), ('C')");
               <div class="id-preview-content">
                 <div id="idCardDisplay" class="id-card-display">
                   <div class="id-card">
-                    <div class="id-card-base"><img src="../image/idcardtem.png" alt="ID Card Template"></div>
+                    <div class="id-card-base"><img id="idCardTemplate" src="../image/idcardtem.png" alt="ID Card Template"></div>
 <div class="id-card-content">
                 <div class="id-card-photo">
                   <img id="idCardPhoto" src="../image/nophoto_s.png" alt="Student Photo">
                 </div>
-                <div id="idCardName" class="id-card-name">CHERE MAY I. MENDOZA</div>
-                <div id="idCardDepartment" class="id-card-department">BS HOSPITALITY MANAGEMENT</div>
+                <div id="idCardName" class="id-card-name"></div>
+                <div id="idCardDepartment" class="id-card-department"></div>
                 <div class="id-card-signature">
-                  <div class="id-card-signature-label"></div>
+                  <div id="idCardRole" class="id-card-signature-label"></div>
+                  <span id="idCardSection" class="id-card-section hidden"></span>
                 </div>
                 <div id="idCardId" class="id-card-id">
-                  <span id="idCardNumber">ID NO.: 2024-220160</span>
-                  <span id="idCardSection" class="id-card-section hidden"></span>
+                  <span id="idCardNumber"></span>
                 </div>
               </div>
                   </div>
@@ -962,7 +962,7 @@ $mysqli->query("INSERT IGNORE INTO sections (name) VALUES ('A'), ('B'), ('C')");
             <div class="live-message-heading">
               <div>
                 <h2>Live Message</h2>
-                <p class="sub">Send a message immediately to a student's registered phone number. This message is sent live and is not saved in Settings.</p>
+                <p class="sub">Contact a student about a suspicious scan by SMS. This message is sent immediately and is not saved in Settings.</p>
               </div>
               <span class="status-pill" id="liveMessageStatus"></span>
             </div>
@@ -1289,6 +1289,7 @@ $mysqli->query("INSERT IGNORE INTO sections (name) VALUES ('A'), ('B'), ('C')");
       };
     }
     const idCardDisplayEl = document.getElementById('idCardDisplay');
+    const idCardTemplateEl = document.getElementById('idCardTemplate');
     const idCardPhotoEl = document.getElementById('idCardPhoto');
     if (idCardPhotoEl) {
       idCardPhotoEl.onerror = function() {
@@ -1383,6 +1384,7 @@ $mysqli->query("INSERT IGNORE INTO sections (name) VALUES ('A'), ('B'), ('C')");
     const registerSignalStartMs = Date.now();
     let lastScanId = 0;
     let lastScanTableId = 0;
+    let lastDisplayedScanId = 0;
     let scanListRequestVersion = 0;
     let latestScanPollInitialized = false;
     let latestScanPollBusy = false;
@@ -2752,6 +2754,11 @@ $mysqli->query("INSERT IGNORE INTO sections (name) VALUES ('A'), ('B'), ('C')");
 
         if (data.ok && data.data && normalizeScanUid(data.data.uid) === scannedUid) {
           const user = data.data;
+          if (idCardTemplateEl) {
+            idCardTemplateEl.src = user.role === 'student'
+              ? '../image/idcardtem.png'
+              : '../image/idcardnotstudent.png';
+          }
           
           // Clear cached src first to force re-fetch of new photo
           idCardPhotoEl.src = '';
@@ -2761,15 +2768,20 @@ $mysqli->query("INSERT IGNORE INTO sections (name) VALUES ('A'), ('B'), ('C')");
           if (idCardDepartmentEl) {
             idCardDepartmentEl.textContent = user.department || (user.role === 'student' ? user.course || '' : '');
           }
+          if (idCardRoleEl) {
+            idCardRoleEl.textContent = String(user.role || 'unknown').replace(/[_-]+/g, ' ').toUpperCase();
+          }
 
           let idString = '';
           if (user.role === 'student') idString = `ID NO.: ${user.student_id || 'N/A'}`;
           else if (user.role === 'faculty') idString = `ID NO.: ${user.faculty_id || 'N/A'}`;
           else if (user.role === 'staff') idString = `ID NO.: ${user.staff_id || 'N/A'}`;
           idCardNumberEl.textContent = idString;
+          const schoolYear = user.role === 'student' ? String(user.school_year || '').trim() : '';
           const section = user.role === 'student' ? String(user.section || '').trim() : '';
-          idCardSectionEl.textContent = section ? `SECTION: ${section}` : '';
-          idCardSectionEl.classList.toggle('hidden', !section);
+          const yearAndSection = [schoolYear, section].filter(Boolean).join('-');
+          idCardSectionEl.textContent = yearAndSection ? `Yr&sec: ${yearAndSection}` : '';
+          idCardSectionEl.classList.toggle('hidden', user.role !== 'student' || !yearAndSection);
 
           idCardPlaceholderEl.classList.add('hidden');
           idCardDisplayEl.classList.remove('hidden');
@@ -3050,6 +3062,10 @@ $mysqli->query("INSERT IGNORE INTO sections (name) VALUES ('A'), ('B'), ('C')");
     }
 
     async function displayNewScan(scan) {
+      const scanId = Number(scan.id);
+      if (!Number.isFinite(scanId) || scanId <= lastDisplayedScanId) return;
+      lastDisplayedScanId = scanId;
+
       if (editScanWaiting && Number(scan.id) > editScanStartId) {
         editScanWaiting = false;
         if (editScanBtnEl) {
@@ -4948,6 +4964,10 @@ $mysqli->query("INSERT IGNORE INTO sections (name) VALUES ('A'), ('B'), ('C')");
           if (liveMessageStatusEl) liveMessageStatusEl.textContent = 'Select a student first';
           return;
         }
+        if (!message) {
+          if (liveMessageStatusEl) liveMessageStatusEl.textContent = 'Enter a message first';
+          return;
+        }
         sendStudentSmsBtnEl.disabled = true;
         if (liveMessageStatusEl) liveMessageStatusEl.textContent = 'Sending...';
         try {
@@ -4958,11 +4978,12 @@ $mysqli->query("INSERT IGNORE INTO sections (name) VALUES ('A'), ('B'), ('C')");
           });
           const data = await res.json();
           if (!res.ok || !data.ok) {
-            if (liveMessageStatusEl) liveMessageStatusEl.textContent = data.error || 'SMS failed';
+            if (liveMessageStatusEl) liveMessageStatusEl.textContent =
+              data.error || 'SMS failed';
             return;
           }
           if (liveMessageStatusEl) liveMessageStatusEl.textContent =
-            data.action === 'queued_for_sim900a' ? 'Queued for SIM900A' : 'SMS sent';
+            data.action === 'queued_for_sim900a' ? 'Queued for SIM900A' : 'SMS queued';
           if (settingSmsCustomTemplateEl) settingSmsCustomTemplateEl.value = '';
         } catch (err) {
           if (liveMessageStatusEl) liveMessageStatusEl.textContent = 'Network error';

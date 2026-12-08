@@ -283,7 +283,7 @@
     </section>
 
     <section id="idCard" class="id-card hidden" aria-live="polite">
-      <img class="id-card-base" src="../image/idcardtem.png" alt="ID Card Template">
+      <img id="idCardTemplate" class="id-card-base" src="../image/idcardtem.png" alt="ID Card Template">
       <div class="id-card-content">
         <div class="id-card-photo">
           <img id="photo" src="../image/nophoto_s.png" alt="Student Photo">
@@ -306,6 +306,7 @@
     const placeholderEl = document.getElementById('placeholder');
     const idCardEl = document.getElementById('idCard');
     const statusEl = document.getElementById('status');
+    const idCardTemplateEl = document.getElementById('idCardTemplate');
     const photoEl = document.getElementById('photo');
     const nameEl = document.getElementById('name');
     const departmentEl = document.getElementById('department');
@@ -342,6 +343,9 @@
       const user = result.data;
       if (normalizeUid(user.uid) !== normalizeUid(scan.uid)) return;
       const role = String(user.role || 'student');
+      idCardTemplateEl.src = role === 'student'
+        ? '../image/idcardtem.png'
+        : '../image/idcardnotstudent.png';
       const identifier = role === 'student' && user.student_id
         ? 'ID NO.: ' + user.student_id
         : role === 'faculty' && user.faculty_id

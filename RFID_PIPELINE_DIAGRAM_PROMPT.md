@@ -13,9 +13,9 @@ STAGE 3 — TRANSMIT: WiFi waves from ESP32 to router to cloud. JSON packet floa
 
 STAGE 4 — VERIFY: Server icon + MySQL cylinder + 5 role table cards (students, faculty, staff, visitors, admins). Decision diamond: "REGISTERED?" → Yes/No. Labels: "Apache PHP", "MySQL", "scans table". Abbreviations: PHP, SQL, XAMPP.
 
-STAGE 5 — OUTPUT: Laptop showing dashboard (stat cards, chart, scan log table) + smartphone showing SMS notification. Green checkmark (granted) / red X (denied). Labels: "Web Dashboard", "Chart.js", "SMS (TextBee)", "SMTP Email".
+STAGE 5 — OUTPUT: Laptop showing dashboard (stat cards, chart, scan log table) + smartphone showing SMS notification. Green checkmark (granted) / red X (denied). Labels: "Web Dashboard", "Chart.js", "SMS (TextBee)".
 
-BOTTOM LEGEND: Color-coded categories (Hardware=green, Network=blue, Server=purple, Database=orange, Dashboard=teal). Abbreviation table: RFID, UID, ESP32, GPIO, SPI, FreeRTOS, WiFi, HTTP, JSON, API, PHP, MySQL, SMS, SMTP.
+BOTTOM LEGEND: Color-coded categories (Hardware=green, Network=blue, Server=purple, Database=orange, Dashboard=teal). Abbreviation table: RFID, UID, ESP32, GPIO, SPI, FreeRTOS, WiFi, HTTP, JSON, API, PHP, MySQL, SMS.
 
 TOP TITLE: "RFID School Entrance Monitoring System — Access Control Pipeline".
 
@@ -34,4 +34,4 @@ STYLE: Isometric 3D components, flat design, subtle shadows, sans-serif labels o
 | Backend | Apache + PHP | PHP, XAMPP |
 | Database | MySQL | SQL, RDBMS |
 | Frontend | Web Dashboard | HTML, CSS, JS |
-| Notifications | SMS/Email | SMS, SMTP |
+| Notifications | SMS | SMS |
