@@ -2,6 +2,7 @@
 header('Content-Type: application/json');
 require_once __DIR__ . '/../system/db.php';
 require_once __DIR__ . '/../system/auth.php';
+require_once __DIR__ . '/../cache/cache.php';
 require_admin_session();
 
 function tableHasColumn(mysqli $mysqli, string $table, string $column): bool {
@@ -61,7 +62,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 $uid = isset($_POST['uid']) ? trim($_POST['uid']) : '';
 $name = isset($_POST['name']) ? trim($_POST['name']) : '';
 $studentId = isset($_POST['student_id']) ? trim($_POST['student_id']) : '';
-$course = isset($_POST['course']) ? trim($_POST['course']) : '';
+$course = isset($_POST['department']) ? trim($_POST['department']) : (isset($_POST['course']) ? trim($_POST['course']) : '');
 $schoolYear = isset($_POST['school_year']) ? trim($_POST['school_year']) : '';
 $section = isset($_POST['section']) ? trim($_POST['section']) : '';
 $facultyId = isset($_POST['faculty_id']) ? trim($_POST['faculty_id']) : '';
@@ -75,24 +76,6 @@ $notes = isset($_POST['notes']) ? trim($_POST['notes']) : '';
 $role = isset($_POST['role']) ? trim($_POST['role']) : 'student';
 $validUntil = $validUntil === '' ? null : $validUntil;
 
-$photoFileName = null;
-if (isset($_FILES['photo']) && $_FILES['photo']['error'] === UPLOAD_ERR_OK) {
-    $uploadDir = __DIR__ . '/../../uploads/';
-    if (!is_dir($uploadDir)) {
-        mkdir($uploadDir, 0755, true);
-    }
-    $ext = strtolower(pathinfo($_FILES['photo']['name'], PATHINFO_EXTENSION));
-    $allowed = ['jpg', 'jpeg', 'png', 'gif', 'webp'];
-    if (in_array($ext, $allowed, true)) {
-        $safeExt = in_array($ext, ['jpeg', 'jpg'], true) ? 'jpg' : $ext;
-        $photoFileName = preg_replace('/[^A-Za-z0-9_\-]/', '', $uid) . '_' . time() . '.' . $safeExt;
-        $destination = $uploadDir . $photoFileName;
-        if (!move_uploaded_file($_FILES['photo']['tmp_name'], $destination)) {
-            $photoFileName = null;
-        }
-    }
-}
-
 if ($uid === '' || $name === '') {
     http_response_code(400);
     echo json_encode(['ok' => false, 'error' => 'Missing required fields (uid, name)']);
@@ -103,6 +86,35 @@ if (!preg_match('/^[0-9A-Fa-f:]+$/', $uid)) {
     http_response_code(400);
     echo json_encode(['ok' => false, 'error' => 'Invalid uid format']);
     exit;
+}
+
+$photoFileName = null;
+if (isset($_FILES['photo']) && $_FILES['photo']['error'] !== UPLOAD_ERR_NO_FILE) {
+    if ($_FILES['photo']['error'] !== UPLOAD_ERR_OK) {
+        http_response_code(400);
+        echo json_encode(['ok' => false, 'error' => 'Photo upload failed']);
+        exit;
+    }
+
+    $ext = strtolower(pathinfo($_FILES['photo']['name'], PATHINFO_EXTENSION));
+    if (!in_array($ext, ['jpg', 'jpeg', 'png', 'gif', 'webp'], true)) {
+        http_response_code(400);
+        echo json_encode(['ok' => false, 'error' => 'Unsupported photo format']);
+        exit;
+    }
+
+    $uploadDir = __DIR__ . '/../../uploads/';
+    if (!is_dir($uploadDir) && !mkdir($uploadDir, 0755, true) && !is_dir($uploadDir)) {
+        http_response_code(500);
+        echo json_encode(['ok' => false, 'error' => 'Unable to create photo upload directory']);
+        exit;
+    }
+    $photoFileName = preg_replace('/[^A-Za-z0-9_\-]/', '', $uid) . '_' . time() . '.jpg';
+    if (!move_uploaded_file($_FILES['photo']['tmp_name'], $uploadDir . $photoFileName)) {
+        http_response_code(500);
+        echo json_encode(['ok' => false, 'error' => 'Unable to save photo']);
+        exit;
+    }
 }
 
 // Upsert registration data by role.
@@ -184,12 +196,12 @@ if ($role === 'student') {
     if ($hasEmail) $baseColumns[] = 'email';
     if ($hasPhone) $baseColumns[] = 'phone';
     if ($hasNotes) $baseColumns[] = 'notes';
-    if ($hasPhoto) $baseColumns[] = 'photo';
+    if ($hasPhoto && $photoFileName !== null) $baseColumns[] = 'photo';
     $updatableColumns = array_values(array_intersect(['name', 'student_id', 'course', 'school_year', 'section'], $baseColumns));
     if ($hasEmail) $updatableColumns[] = 'email';
     if ($hasPhone) $updatableColumns[] = 'phone';
     if ($hasNotes) $updatableColumns[] = 'notes';
-    if ($hasPhoto) $updatableColumns[] = 'photo';
+    if ($hasPhoto && $photoFileName !== null) $updatableColumns[] = 'photo';
     $ok = insertOrUpdateRole($mysqli, 'students', $baseColumns, $baseValues, $updatableColumns);
 } else if ($role === 'faculty') {
     if ($facultyId === '') {
@@ -215,12 +227,12 @@ if ($role === 'student') {
     if ($hasEmail) $baseColumns[] = 'email';
     if ($hasPhone) $baseColumns[] = 'phone';
     if ($hasNotes) $baseColumns[] = 'notes';
-    if ($hasPhoto) $baseColumns[] = 'photo';
+    if ($hasPhoto && $photoFileName !== null) $baseColumns[] = 'photo';
     $updatableColumns = array_values(array_intersect(['name', 'faculty_id', 'department'], $baseColumns));
     if ($hasEmail) $updatableColumns[] = 'email';
     if ($hasPhone) $updatableColumns[] = 'phone';
     if ($hasNotes) $updatableColumns[] = 'notes';
-    if ($hasPhoto) $updatableColumns[] = 'photo';
+    if ($hasPhoto && $photoFileName !== null) $updatableColumns[] = 'photo';
     $ok = insertOrUpdateRole($mysqli, 'faculty', $baseColumns, $baseValues, $updatableColumns);
 } else if ($role === 'staff') {
     if ($staffId === '') {
@@ -246,12 +258,12 @@ if ($role === 'student') {
     if ($hasEmail) $baseColumns[] = 'email';
     if ($hasPhone) $baseColumns[] = 'phone';
     if ($hasNotes) $baseColumns[] = 'notes';
-    if ($hasPhoto) $baseColumns[] = 'photo';
+    if ($hasPhoto && $photoFileName !== null) $baseColumns[] = 'photo';
     $updatableColumns = array_values(array_intersect(['name', 'staff_id', 'department'], $baseColumns));
     if ($hasEmail) $updatableColumns[] = 'email';
     if ($hasPhone) $updatableColumns[] = 'phone';
     if ($hasNotes) $updatableColumns[] = 'notes';
-    if ($hasPhoto) $updatableColumns[] = 'photo';
+    if ($hasPhoto && $photoFileName !== null) $updatableColumns[] = 'photo';
     $ok = insertOrUpdateRole($mysqli, 'staff', $baseColumns, $baseValues, $updatableColumns);
 } else if (in_array($role, ['visitor', 'lgu'], true)) {
     $hasEmail = tableHasColumn($mysqli, 'visitors', 'email');
@@ -273,24 +285,43 @@ if ($role === 'student') {
     if ($hasEmail) $baseColumns[] = 'email';
     if ($hasPhone) $baseColumns[] = 'phone';
     if ($hasNotes) $baseColumns[] = 'notes';
-    if ($hasPhoto) $baseColumns[] = 'photo';
+    if ($hasPhoto && $photoFileName !== null) $baseColumns[] = 'photo';
     $updatableColumns = array_values(array_intersect(['name', 'purpose', 'valid_until', 'visitor_type'], $baseColumns));
     if ($hasEmail) $updatableColumns[] = 'email';
     if ($hasPhone) $updatableColumns[] = 'phone';
     if ($hasNotes) $updatableColumns[] = 'notes';
-    if ($hasPhoto) $updatableColumns[] = 'photo';
+    if ($hasPhoto && $photoFileName !== null) $updatableColumns[] = 'photo';
     $ok = insertOrUpdateRole($mysqli, 'visitors', $baseColumns, $baseValues, $updatableColumns);
 } else if ($role === 'admin') {
+    $hasPhoto = tableHasColumn($mysqli, 'admins', 'photo');
+    if (!$hasPhoto && $photoFileName !== null) {
+        if (!$mysqli->query("ALTER TABLE admins ADD COLUMN IF NOT EXISTS photo VARCHAR(255) NULL")) {
+            http_response_code(500);
+            echo json_encode(['ok' => false, 'error' => 'Unable to enable admin photo storage']);
+            exit;
+        }
+        $hasPhoto = true;
+    }
     $baseColumns = ['uid', 'name'];
     $baseValues = [
         'uid' => $uid,
         'name' => $name,
+        'photo' => $photoFileName,
     ];
-    $ok = insertOrUpdateRole($mysqli, 'admins', $baseColumns, $baseValues, ['name']);
+    $updatableColumns = ['name'];
+    if ($hasPhoto && $photoFileName !== null) {
+        $baseColumns[] = 'photo';
+        $updatableColumns[] = 'photo';
+    }
+    $ok = insertOrUpdateRole($mysqli, 'admins', $baseColumns, $baseValues, $updatableColumns);
 } else {
     http_response_code(400);
     echo json_encode(['ok' => false, 'error' => 'Invalid role']);
     exit;
+}
+
+if ($ok) {
+    cache_delete('user:' . $uidNorm);
 }
 
 echo json_encode(['ok' => $ok]);

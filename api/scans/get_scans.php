@@ -63,7 +63,7 @@ $result = $mysqli->query(
      ) scan_status
      INNER JOIN scans s ON s.id = scan_status.id
      LEFT JOIN (
-          SELECT uid, name, "student" AS role, NULL AS department, NULL AS admin_role FROM students
+          SELECT uid, name, "student" AS role, course AS department, NULL AS admin_role FROM students
           UNION ALL
           SELECT uid, name, "faculty" AS role, department, NULL AS admin_role FROM faculty
           UNION ALL

@@ -54,9 +54,10 @@ $studentPhoto = columnOrNull($mysqli, 'students', 'photo', 'photo');
 $facultyPhoto = columnOrNull($mysqli, 'faculty', 'photo', 'photo');
 $staffPhoto = columnOrNull($mysqli, 'staff', 'photo', 'photo');
 $visitorPhoto = columnOrNull($mysqli, 'visitors', 'photo', 'photo');
+$adminPhoto = columnOrNull($mysqli, 'admins', 'photo', 'photo');
 
 $sql = "SELECT uid, name, student_id, course, school_year, section,
-         NULL AS faculty_id, NULL AS staff_id, NULL AS department,
+         NULL AS faculty_id, NULL AS staff_id, course AS department,
          NULL AS purpose, NULL AS valid_until,
          {$studentEmail}, {$studentPhone}, {$studentNotes}, {$studentPhoto}, 'student' AS role
      FROM students WHERE uid = ?
@@ -81,7 +82,7 @@ $sql = "SELECT uid, name, student_id, course, school_year, section,
      UNION ALL
      SELECT uid, name, NULL, NULL, NULL, NULL,
          NULL, NULL, NULL,
-         NULL, NULL, NULL, NULL, NULL, NULL, 'admin' AS role
+         NULL, NULL, NULL, NULL, NULL, {$adminPhoto}, 'admin' AS role
      FROM admins WHERE uid = ?
      LIMIT 1";
 

@@ -56,9 +56,10 @@ $studentPhoto = columnOrNull($mysqli, 'students', 'photo', 'photo');
 $facultyPhoto = columnOrNull($mysqli, 'faculty', 'photo', 'photo');
 $staffPhoto = columnOrNull($mysqli, 'staff', 'photo', 'photo');
 $visitorPhoto = columnOrNull($mysqli, 'visitors', 'photo', 'photo');
+$adminPhoto = columnOrNull($mysqli, 'admins', 'photo', 'photo');
 
 $unionSql = "(
-    SELECT uid, name, student_id AS identifier, course, school_year, section, NULL AS department, {$studentEmail}, {$studentPhone}, NULL AS purpose, NULL AS valid_until, 'student' AS role, {$studentPhoto}
+    SELECT uid, name, student_id AS identifier, course, school_year, section, course AS department, {$studentEmail}, {$studentPhone}, NULL AS purpose, NULL AS valid_until, 'student' AS role, {$studentPhoto}
     FROM students
     UNION ALL
     SELECT uid, name, faculty_id AS identifier, NULL AS course, NULL AS school_year, NULL AS section, department, {$facultyEmail}, {$facultyPhone}, NULL AS purpose, NULL AS valid_until, 'faculty' AS role, {$facultyPhoto}
@@ -70,7 +71,7 @@ $unionSql = "(
     SELECT uid, name, purpose AS identifier, NULL AS course, NULL AS school_year, NULL AS section, NULL AS department, {$visitorEmail}, {$visitorPhone}, purpose, valid_until, COALESCE(visitor_type, 'visitor') AS role, {$visitorPhoto}
     FROM visitors
     UNION ALL
-    SELECT uid, name, NULL AS identifier, NULL AS course, NULL AS school_year, NULL AS section, NULL AS department, NULL AS email, NULL AS phone, NULL AS purpose, NULL AS valid_until, 'admin' AS role, NULL AS photo
+    SELECT uid, name, NULL AS identifier, NULL AS course, NULL AS school_year, NULL AS section, NULL AS department, NULL AS email, NULL AS phone, NULL AS purpose, NULL AS valid_until, 'admin' AS role, {$adminPhoto}
     FROM admins
 ) p";
 

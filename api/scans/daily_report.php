@@ -249,7 +249,7 @@ $sql = "SELECT s.id, s.uid, s.direction, s.created_at, s.admin_uid,
                CASE WHEN ss.cur_id IS NULL THEN 0 ELSE 1 END AS suspicious
         FROM scans s
         LEFT JOIN (
-            SELECT uid, name, 'student' AS role, NULL AS department, section FROM students
+            SELECT uid, name, 'student' AS role, course AS department, section FROM students
             UNION ALL SELECT uid, name, 'faculty' AS role, department, NULL AS section FROM faculty
             UNION ALL SELECT uid, name, 'staff' AS role, department, NULL AS section FROM staff
             UNION ALL SELECT uid, name, COALESCE(visitor_type, 'visitor') AS role, NULL AS department, NULL AS section FROM visitors

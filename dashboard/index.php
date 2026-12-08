@@ -497,8 +497,8 @@ $mysqli->query("INSERT IGNORE INTO sections (name) VALUES ('A'), ('B'), ('C')");
                 <input id="viewStudentId" disabled />
               </div>
               <div class="field role-field role-student">
-                <label>Course</label>
-                <input id="viewCourse" disabled />
+                <label>Department</label>
+                <input id="viewStudentDepartment" disabled />
               </div>
               <div class="field role-field role-student">
                 <label>School Year</label>
@@ -562,10 +562,6 @@ $mysqli->query("INSERT IGNORE INTO sections (name) VALUES ('A'), ('B'), ('C')");
                   <input id="regStudentId" name="student_id" />
                 </div>
                 <div class="field role-field role-student">
-                  <label for="regCourse">Course</label>
-                  <input id="regCourse" name="course" />
-                </div>
-                <div class="field role-field role-student">
                   <label for="regSchoolYear">School Year</label>
                   <input id="regSchoolYear" name="school_year" />
                 </div>
@@ -583,7 +579,7 @@ $mysqli->query("INSERT IGNORE INTO sections (name) VALUES ('A'), ('B'), ('C')");
                   <label for="regStaffId">Staff ID</label>
                   <input id="regStaffId" name="staff_id" />
                 </div>
-                <div class="field role-field role-faculty role-staff">
+                <div class="field role-field role-student role-faculty role-staff">
                   <label for="regDepartment">Department</label>
                   <select id="regDepartment" name="department">
                     <option value="">Select department</option>
@@ -1270,7 +1266,7 @@ $mysqli->query("INSERT IGNORE INTO sections (name) VALUES ('A'), ('B'), ('C')");
     const viewUidEl = document.getElementById('viewUid');
     const viewNameEl = document.getElementById('viewName');
     const viewStudentIdEl = document.getElementById('viewStudentId');
-    const viewCourseEl = document.getElementById('viewCourse');
+    const viewStudentDepartmentEl = document.getElementById('viewStudentDepartment');
     const viewSchoolYearEl = document.getElementById('viewSchoolYear');
     const viewSectionEl = document.getElementById('viewSection');
     const viewPhoneEl = document.getElementById('viewPhone');
@@ -1418,11 +1414,16 @@ $mysqli->query("INSERT IGNORE INTO sections (name) VALUES ('A'), ('B'), ('C')");
 
     function resizePhotoTo360(file, callback) {
       const reader = new FileReader();
+      reader.onerror = () => callback(null);
       reader.onload = function(e) {
         const img = new Image();
         img.onload = function() {
           const canvas = document.createElement('canvas');
           const ctx = canvas.getContext('2d');
+          if (!ctx) {
+            callback(null);
+            return;
+          }
           canvas.width = 360;
           canvas.height = 360;
           ctx.drawImage(img, 0, 0, 360, 360);
@@ -1430,6 +1431,7 @@ $mysqli->query("INSERT IGNORE INTO sections (name) VALUES ('A'), ('B'), ('C')");
             callback(blob);
           }, 'image/jpeg', 0.9);
         };
+        img.onerror = () => callback(null);
         img.src = e.target.result;
       };
       reader.readAsDataURL(file);
@@ -2474,7 +2476,7 @@ $mysqli->query("INSERT IGNORE INTO sections (name) VALUES ('A'), ('B'), ('C')");
       viewUidEl.value = user.uid || '';
       viewNameEl.value = user.name || '';
       viewStudentIdEl.value = user.student_id || '';
-      viewCourseEl.value = user.course || '';
+      viewStudentDepartmentEl.value = user.department || user.course || '';
       viewSchoolYearEl.value = user.school_year || '';
       viewSectionEl.value = user.section || '';
       viewFacultyIdEl.value = user.faculty_id || '';
@@ -2528,12 +2530,11 @@ $mysqli->query("INSERT IGNORE INTO sections (name) VALUES ('A'), ('B'), ('C')");
       regUidEl.readOnly = true;
       document.getElementById('regName').value = user.name || '';
       document.getElementById('regStudentId').value = user.student_id || '';
-      document.getElementById('regCourse').value = user.course || '';
       document.getElementById('regSchoolYear').value = user.school_year || '';
       document.getElementById('regSection').value = user.section || '';
       document.getElementById('regFacultyId').value = user.faculty_id || '';
       document.getElementById('regStaffId').value = user.staff_id || '';
-      document.getElementById('regDepartment').value = user.department || '';
+      setDepartmentValue(user.department || user.course || '');
       document.getElementById('regPurpose').value = user.purpose || '';
       document.getElementById('regValidUntil').value = user.valid_until || '';
       document.getElementById('regPhone').value = user.phone || '';
@@ -2543,6 +2544,19 @@ $mysqli->query("INSERT IGNORE INTO sections (name) VALUES ('A'), ('B'), ('C')");
       registerStatusEl.textContent = `Editing registered ${user.role} card`;
       regPhotoPreviewEl.src = getProfilePhotoSrc(user.photo);
       setActiveTab('registerTab');
+    }
+
+    function setDepartmentValue(value) {
+      const departmentEl = document.getElementById('regDepartment');
+      const department = String(value || '').trim();
+      if (!departmentEl) return;
+      if (department && !Array.from(departmentEl.options).some(option => option.value === department)) {
+        const option = document.createElement('option');
+        option.value = department;
+        option.textContent = department;
+        departmentEl.appendChild(option);
+      }
+      departmentEl.value = department;
     }
 
     function updateRoleFields(role) {
@@ -2844,7 +2858,7 @@ $mysqli->query("INSERT IGNORE INTO sections (name) VALUES ('A'), ('B'), ('C')");
       ];
       if (role === 'student') {
         details.push(['Student ID', user.student_id]);
-        details.push(['Course', user.course]);
+        details.push(['Department', user.department || user.course]);
         details.push(['School Year', user.school_year]);
         details.push(['Section', user.section]);
       } else if (role === 'faculty') {
@@ -3828,7 +3842,11 @@ $mysqli->query("INSERT IGNORE INTO sections (name) VALUES ('A'), ('B'), ('C')");
       const photoFile = formData.get('photo');
       if (photoFile && photoFile.size > 0) {
         resizePhotoTo360(photoFile, function(blob) {
-          const resizedFile = new File([blob], photoFile.name, { type: 'image/jpeg' });
+          if (!blob) {
+            registerStatusEl.textContent = 'Unable to process the selected photo';
+            return;
+          }
+          const resizedFile = new File([blob], 'photo.jpg', { type: 'image/jpeg' });
           formData.set('photo', resizedFile);
           submitRegistration(formData);
         });
@@ -3875,6 +3893,11 @@ $mysqli->query("INSERT IGNORE INTO sections (name) VALUES ('A'), ('B'), ('C')");
         const file = event.target.files[0];
         if (file) {
           resizePhotoTo360(file, function(blob) {
+            if (!blob) {
+              registerStatusEl.textContent = 'Unable to process the selected photo';
+              regPhotoPreviewEl.src = '../image/nophoto_s.png';
+              return;
+            }
             const url = URL.createObjectURL(blob);
             regPhotoPreviewEl.src = url;
           });
@@ -4188,7 +4211,7 @@ $mysqli->query("INSERT IGNORE INTO sections (name) VALUES ('A'), ('B'), ('C')");
           let metaText = '';
           if (user.role === 'student') {
             if (user.identifier) metaText = `Student ID: ${user.identifier}`;
-            if (user.course) metaText += (metaText ? ' | ' : '') + `Course: ${user.course}`;
+            if (user.department || user.course) metaText += (metaText ? ' | ' : '') + `Department: ${user.department || user.course}`;
           } else if (user.role === 'faculty') {
             if (user.identifier) metaText = `Faculty ID: ${user.identifier}`;
             if (user.department) metaText += (metaText ? ' | ' : '') + user.department;
@@ -4304,7 +4327,7 @@ $mysqli->query("INSERT IGNORE INTO sections (name) VALUES ('A'), ('B'), ('C')");
 
         let extraHtml = '';
         if (role === 'student') {
-          if (user.course) extraHtml += `<span class="detail-item"><strong>Course:</strong> ${escapeHtml(user.course)}</span>`;
+          if (user.department || user.course) extraHtml += `<span class="detail-item"><strong>Department:</strong> ${escapeHtml(user.department || user.course)}</span>`;
           if (user.school_year) extraHtml += `<span class="detail-item"><strong>SY:</strong> ${escapeHtml(user.school_year)}</span>`;
           if (user.section) extraHtml += `<span class="detail-item"><strong>Section:</strong> ${escapeHtml(user.section)}</span>`;
         } else if (role === 'faculty' || role === 'staff') {
@@ -4695,9 +4718,7 @@ $mysqli->query("INSERT IGNORE INTO sections (name) VALUES ('A'), ('B'), ('C')");
         if (regDeptEl) {
           const currentValue = regDeptEl.value;
           regDeptEl.innerHTML = '<option value="">Select department</option>' + options;
-          if (currentValue && Array.from(regDeptEl.options).some(opt => opt.value === currentValue)) {
-            regDeptEl.value = currentValue;
-          }
+          setDepartmentValue(currentValue);
         }
       } catch (err) {
         const el = document.getElementById('suspiciousRows');

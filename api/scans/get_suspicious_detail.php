@@ -81,11 +81,12 @@ $studentPhoto = suspiciousProfileColumn($mysqli, 'students', 'photo', 'photo');
 $facultyPhoto = suspiciousProfileColumn($mysqli, 'faculty', 'photo', 'photo');
 $staffPhoto = suspiciousProfileColumn($mysqli, 'staff', 'photo', 'photo');
 $visitorPhoto = suspiciousProfileColumn($mysqli, 'visitors', 'photo', 'photo');
+$adminPhoto = suspiciousProfileColumn($mysqli, 'admins', 'photo', 'photo');
 
 $uidNorm = strtoupper(preg_replace('/[^0-9A-Fa-f]/', '', $row['uid']));
 $profileSql = "SELECT * FROM (
     SELECT uid, name, student_id, course, school_year, section,
-           NULL AS faculty_id, NULL AS staff_id, NULL AS department,
+           NULL AS faculty_id, NULL AS staff_id, course AS department,
            NULL AS purpose, NULL AS valid_until, {$studentEmail}, {$studentPhone}, {$studentPhoto}, 'student' AS role
     FROM students
     UNION ALL
@@ -102,7 +103,7 @@ $profileSql = "SELECT * FROM (
     FROM visitors
     UNION ALL
     SELECT uid, name, NULL, NULL, NULL, NULL,
-           NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'admin' AS role
+           NULL, NULL, NULL, NULL, NULL, NULL, NULL, {$adminPhoto}, 'admin' AS role
     FROM admins
 ) person
 WHERE REPLACE(UPPER(person.uid), ':', '') = ?

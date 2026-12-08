@@ -8,7 +8,7 @@ if ($admin_uid_filter === '') {
 }
 
 $baseSql = "SELECT uid, name, student_id, NULL AS faculty_id, NULL AS staff_id,
-         course, school_year, section, NULL AS department,
+         course, school_year, section, course AS department,
         NULL AS email, NULL AS phone, NULL AS purpose, NULL AS valid_until, 'student' AS role, photo
      FROM students
      UNION ALL
