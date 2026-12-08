@@ -148,12 +148,31 @@ $roleRow = $roleLookup->get_result()->fetch_assoc();
 $roleLookup->close();
 $existingRole = $roleRow['role'] ?? null;
 
-if ($existingRole !== null && $role !== $existingRole) {
-    http_response_code(400);
+$roleTables = [
+    'student' => 'students',
+    'faculty' => 'faculty',
+    'staff' => 'staff',
+    'visitor' => 'visitors',
+    'lgu' => 'visitors',
+    'admin' => 'admins',
+];
+$roleChange = $existingRole !== null && $role !== $existingRole;
+$sourceTable = $existingRole !== null ? ($roleTables[$existingRole] ?? null) : null;
+$targetTable = $roleTables[$role] ?? null;
+$roleTransfer = $roleChange && $sourceTable !== $targetTable;
+
+if ($roleChange && !$isMasterAdmin) {
+    http_response_code(403);
     echo json_encode([
         'ok' => false,
-        'error' => 'This card is already registered as ' . $existingRole . '. Keep the original card type when editing.'
+        'error' => 'Only the master admin can change a registered card role'
     ]);
+    exit;
+}
+
+if ($roleTransfer && ($sourceTable === null || $targetTable === null)) {
+    http_response_code(400);
+    echo json_encode(['ok' => false, 'error' => 'Unable to change this card role']);
     exit;
 }
 
@@ -163,19 +182,76 @@ if (!$isMasterAdmin && (!in_array($role, ['visitor', 'lgu'], true) || ($existing
     exit;
 }
 
+if ($role === 'student' && $studentId === '') {
+    http_response_code(400);
+    echo json_encode(['ok' => false, 'error' => 'Missing student_id for student']);
+    exit;
+}
+if ($role === 'student' && $section === '') {
+    http_response_code(400);
+    echo json_encode(['ok' => false, 'error' => 'Missing section for student']);
+    exit;
+}
+if ($role === 'faculty' && $facultyId === '') {
+    http_response_code(400);
+    echo json_encode(['ok' => false, 'error' => 'Missing faculty_id for faculty']);
+    exit;
+}
+if ($role === 'staff' && $staffId === '') {
+    http_response_code(400);
+    echo json_encode(['ok' => false, 'error' => 'Missing staff_id for staff']);
+    exit;
+}
+
+$hasAdminDepartment = false;
+$hasAdminPhoto = false;
+if ($role === 'admin') {
+    $hasAdminDepartment = tableHasColumn($mysqli, 'admins', 'department');
+    if (!$hasAdminDepartment && !$mysqli->query("ALTER TABLE admins ADD COLUMN IF NOT EXISTS department VARCHAR(128) NULL")) {
+        http_response_code(500);
+        echo json_encode(['ok' => false, 'error' => 'Unable to enable admin department storage']);
+        exit;
+    }
+    $hasAdminPhoto = tableHasColumn($mysqli, 'admins', 'photo');
+    if (!$hasAdminPhoto && !$mysqli->query("ALTER TABLE admins ADD COLUMN IF NOT EXISTS photo VARCHAR(255) NULL")) {
+        http_response_code(500);
+        echo json_encode(['ok' => false, 'error' => 'Unable to enable admin photo storage']);
+        exit;
+    }
+    $hasAdminDepartment = true;
+    $hasAdminPhoto = true;
+}
+
+if ($roleTransfer && !$mysqli->begin_transaction()) {
+    http_response_code(500);
+    echo json_encode(['ok' => false, 'error' => 'Unable to start card role change']);
+    exit;
+}
+
+if ($roleTransfer && $photoFileName === null && tableHasColumn($mysqli, $sourceTable, 'photo')) {
+    $photoLookup = $mysqli->prepare("SELECT photo FROM `{$sourceTable}` WHERE uid = ?");
+    if (!$photoLookup) {
+        $mysqli->rollback();
+        http_response_code(500);
+        echo json_encode(['ok' => false, 'error' => 'Unable to preserve card photo']);
+        exit;
+    }
+    $photoLookup->bind_param('s', $uid);
+    if (!$photoLookup->execute()) {
+        $photoLookup->close();
+        $mysqli->rollback();
+        http_response_code(500);
+        echo json_encode(['ok' => false, 'error' => 'Unable to preserve card photo']);
+        exit;
+    }
+    $photoRow = $photoLookup->get_result()->fetch_assoc();
+    $photoLookup->close();
+    $photoFileName = $photoRow['photo'] ?? null;
+}
+
 $ok = false;
 
 if ($role === 'student') {
-    if ($studentId === '') {
-        http_response_code(400);
-        echo json_encode(['ok' => false, 'error' => 'Missing student_id for student']);
-        exit;
-    }
-    if ($section === '') {
-        http_response_code(400);
-        echo json_encode(['ok' => false, 'error' => 'Missing section for student']);
-        exit;
-    }
     $hasEmail = tableHasColumn($mysqli, 'students', 'email');
     $hasPhone = tableHasColumn($mysqli, 'students', 'phone');
     $hasNotes = tableHasColumn($mysqli, 'students', 'notes');
@@ -204,11 +280,6 @@ if ($role === 'student') {
     if ($hasPhoto && $photoFileName !== null) $updatableColumns[] = 'photo';
     $ok = insertOrUpdateRole($mysqli, 'students', $baseColumns, $baseValues, $updatableColumns);
 } else if ($role === 'faculty') {
-    if ($facultyId === '') {
-        http_response_code(400);
-        echo json_encode(['ok' => false, 'error' => 'Missing faculty_id for faculty']);
-        exit;
-    }
     $hasEmail = tableHasColumn($mysqli, 'faculty', 'email');
     $hasPhone = tableHasColumn($mysqli, 'faculty', 'phone');
     $hasNotes = tableHasColumn($mysqli, 'faculty', 'notes');
@@ -235,11 +306,6 @@ if ($role === 'student') {
     if ($hasPhoto && $photoFileName !== null) $updatableColumns[] = 'photo';
     $ok = insertOrUpdateRole($mysqli, 'faculty', $baseColumns, $baseValues, $updatableColumns);
 } else if ($role === 'staff') {
-    if ($staffId === '') {
-        http_response_code(400);
-        echo json_encode(['ok' => false, 'error' => 'Missing staff_id for staff']);
-        exit;
-    }
     $hasEmail = tableHasColumn($mysqli, 'staff', 'email');
     $hasPhone = tableHasColumn($mysqli, 'staff', 'phone');
     $hasNotes = tableHasColumn($mysqli, 'staff', 'notes');
@@ -293,24 +359,6 @@ if ($role === 'student') {
     if ($hasPhoto && $photoFileName !== null) $updatableColumns[] = 'photo';
     $ok = insertOrUpdateRole($mysqli, 'visitors', $baseColumns, $baseValues, $updatableColumns);
 } else if ($role === 'admin') {
-    $hasDepartment = tableHasColumn($mysqli, 'admins', 'department');
-    if (!$hasDepartment) {
-        if (!$mysqli->query("ALTER TABLE admins ADD COLUMN IF NOT EXISTS department VARCHAR(128) NULL")) {
-            http_response_code(500);
-            echo json_encode(['ok' => false, 'error' => 'Unable to enable admin department storage']);
-            exit;
-        }
-        $hasDepartment = true;
-    }
-    $hasPhoto = tableHasColumn($mysqli, 'admins', 'photo');
-    if (!$hasPhoto && $photoFileName !== null) {
-        if (!$mysqli->query("ALTER TABLE admins ADD COLUMN IF NOT EXISTS photo VARCHAR(255) NULL")) {
-            http_response_code(500);
-            echo json_encode(['ok' => false, 'error' => 'Unable to enable admin photo storage']);
-            exit;
-        }
-        $hasPhoto = true;
-    }
     $baseColumns = ['uid', 'name'];
     $baseValues = [
         'uid' => $uid,
@@ -319,19 +367,41 @@ if ($role === 'student') {
         'photo' => $photoFileName,
     ];
     $updatableColumns = ['name'];
-    if ($hasDepartment) {
+    if ($hasAdminDepartment) {
         $baseColumns[] = 'department';
         $updatableColumns[] = 'department';
     }
-    if ($hasPhoto && $photoFileName !== null) {
+    if ($hasAdminPhoto && $photoFileName !== null) {
         $baseColumns[] = 'photo';
         $updatableColumns[] = 'photo';
     }
     $ok = insertOrUpdateRole($mysqli, 'admins', $baseColumns, $baseValues, $updatableColumns);
-} else {
-    http_response_code(400);
-    echo json_encode(['ok' => false, 'error' => 'Invalid role']);
-    exit;
+}
+
+if ($roleTransfer) {
+    if (!$ok) {
+        $mysqli->rollback();
+        http_response_code(500);
+        echo json_encode(['ok' => false, 'error' => 'Unable to save card with the new role']);
+        exit;
+    }
+
+    $deleteSource = $mysqli->prepare("DELETE FROM `{$sourceTable}` WHERE uid = ?");
+    if (!$deleteSource) {
+        $mysqli->rollback();
+        http_response_code(500);
+        echo json_encode(['ok' => false, 'error' => 'Unable to remove the previous card role']);
+        exit;
+    }
+    $deleteSource->bind_param('s', $uid);
+    $deleted = $deleteSource->execute() && $deleteSource->affected_rows === 1;
+    $deleteSource->close();
+    if (!$deleted || !$mysqli->commit()) {
+        $mysqli->rollback();
+        http_response_code(500);
+        echo json_encode(['ok' => false, 'error' => 'Unable to complete card role change']);
+        exit;
+    }
 }
 
 if ($ok) {

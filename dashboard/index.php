@@ -624,7 +624,7 @@ $mysqli->query("INSERT IGNORE INTO sections (name) VALUES ('A'), ('B'), ('C')");
               </div>
               <div class="form-actions">
                 <button class="btn" type="submit">Save Registration</button>
-                <button class="btn secondary" type="reset">Clear</button>
+                <button class="btn secondary" type="button" id="clearRegistrationFields">Clear</button>
                 <span class="status-pill" id="registerStatus"></span>
               </div>
             </form>
@@ -1263,6 +1263,7 @@ $mysqli->query("INSERT IGNORE INTO sections (name) VALUES ('A'), ('B'), ('C')");
     const regStaffIdEl = document.getElementById('regStaffId');
     const regPhotoEl = document.getElementById('regPhoto');
     const regPhotoPreviewEl = document.getElementById('regPhotoPreview');
+    const clearRegistrationFieldsEl = document.getElementById('clearRegistrationFields');
     const viewUidEl = document.getElementById('viewUid');
     const viewNameEl = document.getElementById('viewName');
     const viewStudentIdEl = document.getElementById('viewStudentId');
@@ -2505,12 +2506,14 @@ $mysqli->query("INSERT IGNORE INTO sections (name) VALUES ('A'), ('B'), ('C')");
       }
       registerFormWrapEl.classList.remove('hidden');
       currentRegisteredUser = null;
+      const roleEl = document.getElementById('regRole');
+      const role = isMasterAdmin ? (roleEl.value || 'student') : 'visitor';
+      registerFormEl.reset();
+      roleEl.value = role;
       regUidEl.value = uid || '';
       regUidEl.readOnly = true;
-      if (!isMasterAdmin) {
-        document.getElementById('regRole').value = 'visitor';
-      }
-      updateRoleFields(document.getElementById('regRole').value || 'student');
+      regPhotoPreviewEl.src = '../image/nophoto_s.png';
+      updateRoleFields(role);
       registerStatusEl.textContent = '';
       setActiveTab('registerTab');
     }
@@ -3854,6 +3857,22 @@ $mysqli->query("INSERT IGNORE INTO sections (name) VALUES ('A'), ('B'), ('C')");
         formData.delete('photo');
         submitRegistration(formData);
       }
+    });
+
+    clearRegistrationFieldsEl.addEventListener('click', () => {
+      const uid = regUidEl.value;
+      const uidLocked = regUidEl.readOnly;
+      const roleEl = document.getElementById('regRole');
+      const role = roleEl.value;
+      registerFormEl.reset();
+      if (uidLocked) {
+        regUidEl.value = uid;
+        regUidEl.readOnly = true;
+      }
+      roleEl.value = role;
+      updateRoleFields(role);
+      regPhotoPreviewEl.src = '../image/nophoto_s.png';
+      registerStatusEl.textContent = '';
     });
 
     function submitRegistration(formData) {
