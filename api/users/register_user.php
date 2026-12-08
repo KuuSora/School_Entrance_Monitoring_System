@@ -293,6 +293,15 @@ if ($role === 'student') {
     if ($hasPhoto && $photoFileName !== null) $updatableColumns[] = 'photo';
     $ok = insertOrUpdateRole($mysqli, 'visitors', $baseColumns, $baseValues, $updatableColumns);
 } else if ($role === 'admin') {
+    $hasDepartment = tableHasColumn($mysqli, 'admins', 'department');
+    if (!$hasDepartment) {
+        if (!$mysqli->query("ALTER TABLE admins ADD COLUMN IF NOT EXISTS department VARCHAR(128) NULL")) {
+            http_response_code(500);
+            echo json_encode(['ok' => false, 'error' => 'Unable to enable admin department storage']);
+            exit;
+        }
+        $hasDepartment = true;
+    }
     $hasPhoto = tableHasColumn($mysqli, 'admins', 'photo');
     if (!$hasPhoto && $photoFileName !== null) {
         if (!$mysqli->query("ALTER TABLE admins ADD COLUMN IF NOT EXISTS photo VARCHAR(255) NULL")) {
@@ -306,9 +315,14 @@ if ($role === 'student') {
     $baseValues = [
         'uid' => $uid,
         'name' => $name,
+        'department' => $department,
         'photo' => $photoFileName,
     ];
     $updatableColumns = ['name'];
+    if ($hasDepartment) {
+        $baseColumns[] = 'department';
+        $updatableColumns[] = 'department';
+    }
     if ($hasPhoto && $photoFileName !== null) {
         $baseColumns[] = 'photo';
         $updatableColumns[] = 'photo';

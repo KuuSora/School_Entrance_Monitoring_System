@@ -54,6 +54,7 @@ $studentPhoto = columnOrNull($mysqli, 'students', 'photo', 'photo');
 $facultyPhoto = columnOrNull($mysqli, 'faculty', 'photo', 'photo');
 $staffPhoto = columnOrNull($mysqli, 'staff', 'photo', 'photo');
 $visitorPhoto = columnOrNull($mysqli, 'visitors', 'photo', 'photo');
+$adminDepartment = columnOrNull($mysqli, 'admins', 'department', 'department');
 $adminPhoto = columnOrNull($mysqli, 'admins', 'photo', 'photo');
 
 $sql = "SELECT uid, name, student_id, course, school_year, section,
@@ -81,7 +82,7 @@ $sql = "SELECT uid, name, student_id, course, school_year, section,
      FROM visitors WHERE uid = ?
      UNION ALL
      SELECT uid, name, NULL, NULL, NULL, NULL,
-         NULL, NULL, NULL,
+         NULL, NULL, {$adminDepartment},
          NULL, NULL, NULL, NULL, NULL, {$adminPhoto}, 'admin' AS role
      FROM admins WHERE uid = ?
      LIMIT 1";

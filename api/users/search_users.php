@@ -56,6 +56,7 @@ $studentPhoto = columnOrNull($mysqli, 'students', 'photo', 'photo');
 $facultyPhoto = columnOrNull($mysqli, 'faculty', 'photo', 'photo');
 $staffPhoto = columnOrNull($mysqli, 'staff', 'photo', 'photo');
 $visitorPhoto = columnOrNull($mysqli, 'visitors', 'photo', 'photo');
+$adminDepartment = columnOrNull($mysqli, 'admins', 'department', 'department');
 $adminPhoto = columnOrNull($mysqli, 'admins', 'photo', 'photo');
 
 $unionSql = "(
@@ -71,7 +72,7 @@ $unionSql = "(
     SELECT uid, name, purpose AS identifier, NULL AS course, NULL AS school_year, NULL AS section, NULL AS department, {$visitorEmail}, {$visitorPhone}, purpose, valid_until, COALESCE(visitor_type, 'visitor') AS role, {$visitorPhoto}
     FROM visitors
     UNION ALL
-    SELECT uid, name, NULL AS identifier, NULL AS course, NULL AS school_year, NULL AS section, NULL AS department, NULL AS email, NULL AS phone, NULL AS purpose, NULL AS valid_until, 'admin' AS role, {$adminPhoto}
+    SELECT uid, name, NULL AS identifier, NULL AS course, NULL AS school_year, NULL AS section, {$adminDepartment}, NULL AS email, NULL AS phone, NULL AS purpose, NULL AS valid_until, 'admin' AS role, {$adminPhoto}
     FROM admins
 ) p";
 

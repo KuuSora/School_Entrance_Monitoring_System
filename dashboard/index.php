@@ -516,7 +516,7 @@ $mysqli->query("INSERT IGNORE INTO sections (name) VALUES ('A'), ('B'), ('C')");
                 <label>Staff ID</label>
                 <input id="viewStaffId" disabled />
               </div>
-              <div class="field role-field role-faculty role-staff">
+              <div class="field role-field role-faculty role-staff role-admin">
                 <label>Department</label>
                 <input id="viewDepartment" disabled />
               </div>
@@ -579,7 +579,7 @@ $mysqli->query("INSERT IGNORE INTO sections (name) VALUES ('A'), ('B'), ('C')");
                   <label for="regStaffId">Staff ID</label>
                   <input id="regStaffId" name="staff_id" />
                 </div>
-                <div class="field role-field role-student role-faculty role-staff">
+                <div class="field role-field role-student role-faculty role-staff role-admin">
                   <label for="regDepartment">Department</label>
                   <select id="regDepartment" name="department">
                     <option value="">Select department</option>
@@ -2564,7 +2564,7 @@ $mysqli->query("INSERT IGNORE INTO sections (name) VALUES ('A'), ('B'), ('C')");
         role = 'visitor';
         document.getElementById('regRole').value = role;
       }
-      const roles = ['student', 'faculty', 'staff', 'visitor', 'lgu'];
+      const roles = ['student', 'faculty', 'staff', 'visitor', 'lgu', 'admin'];
       roles.forEach(item => {
         document.querySelectorAll(`.role-${item}`).forEach(el => {
           el.classList.add('hidden');
